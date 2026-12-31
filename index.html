@@ -10,9 +10,9 @@
     <meta property="og:type" content="website" />
     <title>LUMEN — Countdown Tahun Baru</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/main-LDszWWmP.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/fireworks-CmYXkOld.js">
-    <link rel="stylesheet" crossorigin href="./assets/main-BV9abhvO.css">
+    <script type="module" crossorigin src="./assets/main-KhiuX66n.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/fireworks-CilM2cK6.js">
+    <link rel="stylesheet" crossorigin href="./assets/main-tQ8bA1tG.css">
   </head>
   <body class="page page--home">
     <a class="skip-link" href="#hero">Lewati ke konten utama</a>
@@ -76,7 +76,7 @@
           <span id="localClock">00:00:00</span>
           <span class="topbar__tz" id="tzLabel">Lokal</span>
         </div>
-        <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Nyalakan suara perayaan" data-sound="off" title="Suara perayaan">
+        <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="true" aria-label="Matikan suara" data-sound="on" title="Suara aktif — klik untuk mute">
           <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" />
             <path d="m16.2 9.4 4.6 5.2M20.8 9.4l-4.6 5.2" />
@@ -107,10 +107,10 @@
             <span class="kicker__phase" id="phaseBadge">Malam masih tenang</span>
           </div>
 
-          <section class="voice" aria-label="Ucapan Tahun Baru dalam 20 bahasa">
+          <section class="voice" aria-label="Ucapan Tahun Baru dalam 27 bahasa">
             <div class="voice__top">
-              <span class="eyebrow">UCAPAN DALAM <span id="voiceTotal">20</span> BAHASA</span>
-              <span class="voice__count"><span id="voiceIndex">01</span><span class="voice__slash">/</span><span id="voiceCount">20</span></span>
+              <span class="eyebrow">UCAPAN DALAM <span id="voiceTotal">27</span> BAHASA</span>
+              <span class="voice__count"><span id="voiceIndex">01</span><span class="voice__slash">/</span><span id="voiceCount">27</span></span>
             </div>
             <div class="voice__stage" id="voiceStage" aria-live="off"></div>
             <div class="voice__copy">
@@ -236,7 +236,10 @@
             <button class="text-btn" id="openWishBtn2" type="button">Tulis harapanmu <span aria-hidden="true">→</span></button>
           </div>
         </div>
-        <div class="latest__grid" id="latestGrid" aria-live="polite"></div>
+        <div class="latest__scroll" id="latestScroll" tabindex="0" aria-label="Daftar harapan terbaru — gulir untuk memuat lebih banyak">
+          <div class="latest__grid" id="latestGrid" aria-live="polite"></div>
+          <button type="button" class="latest__more" id="latestMore" hidden></button>
+        </div>
       </section>
     </main>
 
@@ -338,6 +341,31 @@
       </div>
     </div>
 
+    <!-- MODAL: DETAIL HARAPAN -->
+    <div class="modal" id="quoteModal" hidden>
+      <div class="modal__backdrop" data-close-modal="quoteModal"></div>
+      <div class="modal__dialog modal__dialog--quote glass-panel" role="dialog" aria-modal="true" aria-labelledby="quoteModalLabel" tabindex="-1">
+        <button class="modal__close" type="button" data-close-modal="quoteModal" aria-label="Tutup detail harapan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <div class="modal__art" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="eyebrow" id="quoteModalLabel">SATU HARAPAN DI SEMESTA</p>
+        <div class="quote-modal__mark" aria-hidden="true">“</div>
+        <blockquote class="quote-modal__quote" id="quoteModalQuote"></blockquote>
+        <div class="quote-modal__meta">
+          <span class="quote-modal__avatar" id="quoteModalAvatar" aria-hidden="true"></span>
+          <div class="quote-modal__who">
+            <strong id="quoteModalAlias"></strong>
+            <span><span id="quoteModalFlag" aria-hidden="true"></span> <span id="quoteModalCountry"></span></span>
+          </div>
+          <time class="quote-modal__time" id="quoteModalTime"></time>
+        </div>
+        <div class="modal__buttons quote-modal__actions">
+          <button type="button" class="btn btn--wish" data-close-modal="quoteModal">Tutup</button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL: PENGATURAN / VOUCHER DEMO -->
     <div class="modal" id="settingsModal" hidden>
       <div class="modal__backdrop" data-close-modal="settingsModal"></div>
@@ -358,7 +386,7 @@
           <div class="field">
             <div class="field__label-row">
               <label for="voucherInput">Kode Voucher</label>
-              <span class="detect-chip detect-chip--quiet">Min. 16 karakter</span>
+              <span class="detect-chip detect-chip--quiet">Kode admin</span>
             </div>
             <div class="voucher-wrap">
               <input class="input" id="voucherInput" name="voucher" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••••••••••••" aria-describedby="voucherHint voucherError" />
