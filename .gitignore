@@ -17,3 +17,8 @@ dist/
 .opencode-web/
 
 node_modules/
+
+# Local environment secrets — jangan commit .env; .env.example aman.
+.env
+.env.*
+!.env.example
