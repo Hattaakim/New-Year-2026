@@ -10,7 +10,7 @@ export const VOUCHER_SHA256 = 'ceb45d73f270ba842235de26ea8354069d2bb79054079ae44
 export const DEMO_SLIDER_DEFAULT = 650;
 export const DEMO_SLIDER_KEY = 'lumen_demo_slider';
 export const DEMO_SESSION_KEY = 'lumen_demo_active';
-export const SOUND_SESSION_KEY = 'lumen_sound_on';
+export const SOUND_PREF_KEY = 'lumen_sound_on';
 
 /** Anti-spam sisi klien — serverless memiliki batas sendiri berbasis hash IP. */
 export const RATE_LIMIT = Object.freeze({

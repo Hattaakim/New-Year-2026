@@ -32,6 +32,8 @@ export function initVoice(refs) {
 
   if (totalEl) totalEl.textContent = String(total);
   if (countEl) countEl.textContent = String(total);
+  const voiceSection = stage.closest('.voice');
+  if (voiceSection) voiceSection.setAttribute('aria-label', `Ucapan Tahun Baru dalam ${total} bahasa`);
 
   // ---- Titik navigasi bahasa ----
   const dotButtons = GREETINGS.map((g, i) => {

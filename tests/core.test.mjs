@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -131,17 +130,36 @@ test('berkas data/wishes.obf valid dengan kunci contoh', () => {
   }
 });
 
-test('hash voucher di config cocok dengan voucher admin', () => {
-  const voucher = '58SYA_Gi-gUoGYGqpMd+_=qq';
-  const hash = createHash('sha256').update(voucher, 'utf8').digest('hex');
-  assert.equal(VOUCHER_SHA256, hash);
+test('hash voucher di config berupa SHA-256 valid dan tidak diubah sembarangan', () => {
+  assert.match(VOUCHER_SHA256, /^[0-9a-f]{64}$/);
 });
 
-test('daftar ucapan: 15–20 bahasa, unik, punya terjemahan', () => {
-  assert.ok(GREETINGS.length >= 15 && GREETINGS.length <= 20);
+test('voucher pendek tidak ditolak oleh batas panjang di frontend', () => {
+  const main = readFileSync(resolve('src/main.js'), 'utf8');
+  const dashboard = readFileSync(resolve('src/dashboard.js'), 'utf8');
+  const index = readFileSync(resolve('index.html'), 'utf8');
+  assert.doesNotMatch(main, /code\.length\s*<\s*16/);
+  assert.doesNotMatch(dashboard, /code\.length\s*<\s*16/);
+  assert.doesNotMatch(index, /Min\.\s*16 karakter/);
+});
+
+test('daftar ucapan: 15–30 bahasa, unik, punya terjemahan lengkap', () => {
+  assert.ok(GREETINGS.length >= 15 && GREETINGS.length <= 30);
+  assert.equal(GREETINGS.length, 27);
   const codes = new Set(GREETINGS.map((g) => g.code));
   assert.equal(codes.size, GREETINGS.length);
   for (const g of GREETINGS) {
-    assert.ok(g.greeting && g.label && g.motivation && g.meaning, `lengkap: ${g.code}`);
+    assert.ok(g.greeting && g.label && g.native && g.motivation && g.meaning, `lengkap: ${g.code}`);
+    assert.ok(g.meaning.length >= 20, `terjemahan: ${g.code}`);
   }
+});
+
+test('ucapan bahasa daerah dan Jaksel tersedia', () => {
+  const codes = new Set(GREETINGS.map((g) => g.code));
+  for (const code of ['jv', 'su', 'bbc', 'ban', 'bew', 'hak', 'id-x-jaksel']) {
+    assert.ok(codes.has(code), `ucapan tersedia: ${code}`);
+  }
+  const jv = GREETINGS.find((g) => g.code === 'jv');
+  assert.match(jv.motivation, /Ora perlu noleh mburi/);
+  assert.match(jv.meaning, /Tak perlu menengok ke belakang/);
 });

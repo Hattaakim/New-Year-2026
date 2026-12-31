@@ -556,10 +556,66 @@
   transition: color 0.25s, border-color 0.25s, gap 0.3s var(--ease-out);
 }
 .text-btn:hover { color: #fff1d8; border-color: rgba(255, 236, 200, 0.6); gap: 10px; }
+.latest__scroll {
+  position: relative;
+  height: clamp(300px, 46vh, 460px);
+  margin-top: 4px;
+  padding: 4px 8px 12px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(246, 200, 125, 0.36) transparent;
+  border-radius: 22px;
+  scroll-padding-bottom: 32px;
+}
+.latest__scroll:focus-visible {
+  outline: 2px solid rgba(246, 200, 125, 0.65);
+  outline-offset: 5px;
+}
+.latest__scroll::-webkit-scrollbar { width: 8px; }
+.latest__scroll::-webkit-scrollbar-track { background: transparent; }
+.latest__scroll::-webkit-scrollbar-thumb {
+  background: rgba(246, 200, 125, 0.28);
+  border-radius: 99px;
+}
+.latest__scroll::-webkit-scrollbar-thumb:hover { background: rgba(246, 200, 125, 0.48); }
 .latest__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+}
+.latest__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 1px dashed rgba(255, 255, 255, 0.13);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  text-align: center;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.25s, border-color 0.25s, background 0.25s;
+}
+.latest__more:disabled { cursor: default; }
+.latest__more:hover:not(.is-done) {
+  color: var(--ink-soft);
+  border-color: rgba(246, 200, 125, 0.32);
+  background: rgba(255, 255, 255, 0.03);
+}
+.latest__more.is-done { cursor: default; }
+.latest__more[hidden] { display: none; }
+.latest__more.is-done {
+  border-style: solid;
+  border-color: rgba(246, 200, 125, 0.16);
+  color: rgba(246, 200, 125, 0.72);
 }
 .latest-empty {
   grid-column: 1 / -1;
@@ -722,6 +778,7 @@
   .hero__actions .dash-btn { width: 100%; }
   .hero__actions .dash-btn { justify-content: flex-start; }
   .hero__actions .dash-btn__arrow { margin-left: auto; }
+  .latest__scroll { height: min(62vh, 520px); padding-right: 4px; }
   .latest__grid { grid-template-columns: minmax(0, 1fr); }
   .latest__aside { align-items: flex-start; }
   .latest__stats { text-align: left; }

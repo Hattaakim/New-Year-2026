@@ -8,8 +8,9 @@ Dibangun dengan **Vite + vanilla JavaScript + Three.js**. Tidak ada framework UI
 
 - **Hitung mundur dinamis** ke 1 Januari berikutnya menurut zona waktu perangkat, dengan progres tahun berjalan.
 - **Gerbang Dasbor**: dasbor terkunci sampai pukul **23.00 waktu lokal tanggal 31 Desember**, terbuka selama pra-perayaan, lalu berubah menjadi **perayaan** saat 00.00 tiba.
-- **20 ucapan multibahasa** yang berputar otomatis (huruf Latin digambar sebagai animasi stroke SVG; aksara lain memakai reveal kaligrafi dengan subset font lokal).
-- **Suara perayaan default-muted**: tombol speaker di topbar; preferensi disimpan per sesi.
+- **27 ucapan multibahasa** yang berputar otomatis, termasuk bahasa daerah (Jawa, Sunda, Batak Toba, Bali, Betawi Tangerang, Hakka) dan Jaksel Accent (huruf Latin digambar sebagai animasi stroke SVG bertahap; aksara lain memakai reveal kaligrafi dengan subset font lokal).
+- **Musik latar otomatis & looping** (`/music-assets/The_Winter_Threshold.mp3`) dengan default **unmute**, tombol mute di topbar, dan preferensi tersimpan di IndexedDB (fallback localStorage). Browser yang memblokir autoplay bersuara akan memulai musik pada interaksi pertama.
+- **Harapan lazy loading & pop-up**: area gulir khusus menampilkan batch harapan baru saat digulir, dan klik harapan membuka pop-up detail dengan tombol tutup.
 - **Modal harapan**: validasi alias (maks. 28) dan pesan (4–240 karakter), deteksi negara otomatis + fallback manual, sanitasi teks, filter umpatan sadar-leetspeak (Indonesia + Inggris), dan cooldown anti-spam.
 - **Dasbor kosmis**: ringkasan malam, penghitung rotasi Bumi, tahun baru manusia (basis Homo sapiens vs kalender tercatat), dan estimasi generasi — semuanya dengan asumsi terbuka.
 - **Globe Bumi 3D**: permukaan siang/malam, lampu kota, kilau laut, atmosfer, marker per negara dengan ukuran/ warna mengikuti jumlah harapan; klik marker atau chip untuk memfilter dinding harapan.
@@ -27,7 +28,7 @@ npm install
 npm run dev       # http://localhost:5173
 npm run build     # hasil di dist/ (index.html + dashboard.html)
 npm run preview   # http://localhost:4173
-npm test          # 17 pengujian Node (clock, validasi, filter, obfuskasi, server)
+npm test          # 19 pengujian Node (clock, validasi, filter, obfuskasi, server)
 ```
 
 Tanpa konfigurasi server, aplikasi berjalan dalam **mode lokal murni**: harapan disimpan di perangkat, reset hanya berlaku untuk data lokal, dan 57 harapan benih tersedia dari `src/data/seed.js`.
@@ -157,16 +158,17 @@ scripts/obfuscate-data.mjs       Encode ulang data benih
 
 ## Pengujian
 
-`npm test` menjalankan 17 pengujian tanpa dependensi tambahan:
+`npm test` menjalankan 19 pengujian tanpa dependensi tambahan:
 
 - pemetaan waktu Demo Mode & fase gerbang dasbor (termasuk 1 Januari),
 - format countdown & sisa waktu akses,
 - validasi harapan, sanitasi, filter umpatan leetspeak (dan kata wajar yang tidak boleh tertangkap),
 - round-trip obfuskasi, determinisme, penolakan kunci salah, validasi `data/wishes.obf`,
-- kecocokan hash voucher, jumlah & kelengkapan 20 ucapan,
+- validasi format hash voucher serta tidak adanya batas panjang minimum voucher di frontend,
+- jumlah & kelengkapan 27 ucapan (termasuk 7 ucapan daerah/Jaksel baru),
 - alur serverless dengan GitHub tiruan: baca/tulis dokumen, retry konflik 409, backup sebelum reset, penolakan voucher salah (401) tanpa menyentuh GitHub, reset sukses, validasi + cooldown `POST /api/quotes`, dan 503 saat konfigurasi belum lengkap.
 
-Verifikasi browser (Chromium + Playwright) dilakukan manual terhadap hasil `npm run build`: kedua halaman, Demo Mode lewat voucher, modal harapan (validasi, umpatan, sukses), perayaan 00:00, globe & tata surya siap, filter/pencarian/pagination, mode tata surya lengkap, klimaks, reset dengan unduhan backup, serta tata letak mobile 390×844 tanpa overflow horizontal.
+Verifikasi browser (Chromium + Playwright) dilakukan terhadap hasil `npm run build`: 27 ucapan dan animasi stroke, musik autoplay/loop, mute default-unmute tersimpan di IndexedDB dan dipulihkan setelah reload, fallback autoplay setelah interaksi, area gulir quotes dengan lazy loading hingga 57 harapan, pop-up quotes (klik, keyboard, tombol tutup, Escape), voucher pendek tanpa error panjang minimum, reset admin, serta tata letak desktop dan mobile tanpa overflow horizontal.
 
 ## Aksesibilitas & Privasi
 
