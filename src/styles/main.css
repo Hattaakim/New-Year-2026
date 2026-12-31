@@ -556,6 +556,20 @@
   transition: color 0.25s, border-color 0.25s, gap 0.3s var(--ease-out);
 }
 .text-btn:hover { color: #fff1d8; border-color: rgba(255, 236, 200, 0.6); gap: 10px; }
+.text-btn[disabled], .text-btn.is-writing-closed { opacity: 0.45; cursor: not-allowed; }
+.text-btn[disabled]:hover, .text-btn.is-writing-closed:hover { color: var(--gold-strong); border-color: rgba(246, 200, 125, 0.28); gap: 6px; }
+
+.write-closed {
+  grid-column: 1 / -1;
+  max-width: 58ch;
+  padding: 11px 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 107, 125, 0.32);
+  background: rgba(255, 107, 125, 0.1);
+  color: #ffd7dc;
+  font-size: 12px;
+  line-height: 1.62;
+}
 .latest__scroll {
   position: relative;
   height: clamp(300px, 46vh, 460px);

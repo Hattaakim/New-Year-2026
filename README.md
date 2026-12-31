@@ -17,7 +17,7 @@ Dibangun dengan **Vite + vanilla JavaScript + Three.js**. Tidak ada framework UI
 - **Dinding harapan**: pencarian, urutan terbaru/terlama, pagination, dan filter negara yang tersinkron dengan globe.
 - **Tata surya 3D**: mode 4 planet dalam atau tata surya lengkap (8 planet), informasi planet saat diklik, dan **klimaks Tahun Baru** (kamera sinematik ke Bumi, aurora, gelombang cahaya, kembang api 3D) yang aktif otomatis saat 00.00 atau dari Demo Mode.
 - **Demo Mode**: time-travel lewat voucher, sandbox data terisolasi per sesi, preset 20:00 / 23:00 / 23:30 / 23:59:50 / 00:00:00.
-- **Reset database admin**: dua langkah konfirmasi, validasi voucher di server (atau hash SHA-256 saat preview statis), backup JSON otomatis diunduh, dan backup terobfuskasi ke GitHub.
+- **Dasbor Admin terpisah** (`admin.html`): login voucher, pengaturan global Tulis Harapan (aktif/nonaktif langsung atau terjadwal), hapus harapan satuan/bulk, dan reset database dengan dua langkah konfirmasi + backup otomatis. Halaman pengguna dan dasbor kosmis tidak lagi memuat kontrol reset.
 - **Fallback lokal**: IndexedDB (utama) + localStorage; aplikasi tetap berfungsi penuh tanpa serverless/GitHub.
 - **Responsif, aksesibel, reduced-motion aware**: focus trap modal, skip link, `aria-*`, penghormatan `prefers-reduced-motion`, DPR adaptif.
 
@@ -26,9 +26,9 @@ Dibangun dengan **Vite + vanilla JavaScript + Three.js**. Tidak ada framework UI
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm run build     # hasil di dist/ (index.html + dashboard.html)
+npm run build     # hasil di dist/ (index.html + dashboard.html + admin.html)
 npm run preview   # http://localhost:4173
-npm test          # 19 pengujian Node (clock, validasi, filter, obfuskasi, server)
+npm test          # 27 pengujian Node (clock, validasi, filter, obfuskasi, server)
 ```
 
 Tanpa konfigurasi server, aplikasi berjalan dalam **mode lokal murni**: harapan disimpan di perangkat, reset hanya berlaku untuk data lokal, dan 57 harapan benih tersedia dari `src/data/seed.js`.
@@ -50,22 +50,21 @@ Yang terjadi setelah voucher benar:
 
 Percobaan voucher salah dibatasi 5 kali per 10 menit di sisi klien (sesi), di samping pembatasan di server.
 
-### Reset database (khusus admin)
+### Dasbor Admin (`/admin.html`)
 
-Di dasbor, klik **Reset data** pada kartu ringkasan (hanya tersedia saat dasbor terbuka):
+Fitur pengelolaan dipisahkan dari halaman pengguna dan dasbor kosmis. Buka `admin.html` langsung, lalu masuk dengan kode voucher admin. Voucher diverifikasi ke `POST /api/admin/verify` (hash `ADMIN_VOUCHER_SHA256` di server, constant-time, dibatasi 5 percobaan gagal per 10 menit per IP); sesi admin disimpan di `sessionStorage` tab tersebut dan hilang saat logout/tab ditutup.
 
-1. **Langkah 1** — masukkan kembali kode voucher admin. Server memverifikasi hash SHA-256 dari `ADMIN_VOUCHER_SHA256` (perbandingan constant-time). Saat serverless aktif, gangguan jaringan **tidak** di-fallback ke reset lokal — database GitHub tidak berubah.
-2. **Langkah 2** — ketik `RESET` untuk mengaktifkan tombol hapus.
-3. Server/GitHub (atau klien pada mode statis) membuat backup lebih dulu:
-   - **Serverless**: salinan terobfuskasi ditulis ke `data/backups/wishes-backup-<timestamp>.obf` di repositori sebelum dokumen utama dikosongkan.
-   - **Backup JSON** (`schemaVersion: 1`, `count`, `wishes`) diunduh otomatis ke perangkat dan bisa diunduh ulang dari layar selesai.
-4. Data lokal ikut dibersihkan; data benih **tidak** ditanam ulang setelah reset.
+Yang tersedia di dasbor admin:
 
-> Di preview statis (tanpa `/api`), reset memakai verifikasi hash di browser dan hanya mengosongkan cache lokal perangkat. Ini bukan pengganti reset server untuk produksi.
+- **Pengaturan global Tulis Harapan** — sakelar instan aktif/nonaktif dan satu jadwal perubahan pada tanggal-waktu tertentu (mengikuti zona waktu lokal perangkat admin, disimpan sebagai ISO/UTC). Pengaturan disimpan di dokumen `data/wishes.obf`; saat nonaktif, tombol Tulis Harapan di halaman utama dinonaktifkan, formulir menampilkan pemberitahuan, dan `POST /api/quotes` menolak dengan `403 writing_disabled`. Perubahan terjadwal dievaluasi saat request masuk/UI dimuat, jadi tidak memerlukan cron.
+- **Hapus harapan** — pencarian, pilih satu atau beberapa harapan (termasuk "Pilih semua hasil"), lalu konfirmasi lewat modal. Penghapusan langsung berlaku di server/GitHub dan cache lokal.
+- **Reset database** — dua langkah konfirmasi (voucher + ketik `RESET`), backup JSON otomatis diunduh, backup terobfuskasi disimpan di `data/backups/wishes-backup-<timestamp>.obf` (serverless), lalu dokumen dikosongkan. Pengaturan global Tulis Harapan dipertahankan. Gangguan jaringan tidak di-fallback ke reset lokal saat API aktif.
+
+> Di preview statis (tanpa `/api`), seluruh aksi admin hanya mengubah cache/penyimpanan lokal perangkat dan login memakai hash di `src/config.js`. Ini bukan pengganti pengelolaan server untuk produksi.
 
 ## Deployment Serverless (Vercel + GitHub Contents API)
 
-Repositori sudah menyertakan `vercel.json`, fungsi `api/quotes.js`, dan `api/admin/reset.js`. Tidak ada token atau secret yang dikirim ke frontend.
+Repositori sudah menyertakan `vercel.json`, fungsi `api/quotes.js`, serta `api/admin/reset.js`, `api/admin/settings.js`, `api/admin/wishes.js`, dan `api/admin/verify.js`. Tidak ada token atau secret yang dikirim ke frontend.
 
 ### 1. Siapkan repositori data GitHub
 
@@ -111,9 +110,12 @@ Atau hubungkan repositori ke Vercel (framework Vite, output `dist`). `vercel.jso
 
 | Metode & rute | Fungsi |
 | --- | --- |
-| `GET /api/quotes` | Membaca dokumen GitHub, mendekode di server, mengembalikan `{ wishes, meta }`. |
-| `POST /api/quotes` | Validasi (`shared/validation.js`), filter umpatan, rate limit per IP-hash, lalu menambahkan harapan dengan retry optimistis. |
-| `POST /api/admin/reset` | Header `x-admin-voucher`. Memverifikasi SHA-256 constant-time, membatasi 5 percobaan gagal/10 menit, menulis backup ke `data/backups/`, mengosongkan dokumen, mengembalikan backup JSON. |
+| `GET /api/quotes` | Membaca dokumen GitHub, mendekode di server, mengembalikan `{ wishes, settings, meta }`. |
+| `POST /api/quotes` | Validasi (`shared/validation.js`), filter umpatan, menolak bila Tulis Harapan nonaktif (`403 writing_disabled`), rate limit per IP-hash, lalu menambahkan harapan dengan retry optimistis. |
+| `POST /api/admin/verify` | Header `x-admin-voucher`. Memeriksa voucher admin tanpa mengubah data. |
+| `POST /api/admin/settings` | Header `x-admin-voucher`. Body `{ writing: { enabled, schedule } }`; memvalidasi jadwal harus di masa depan lalu menyimpan pengaturan global. |
+| `POST /api/admin/wishes` | Header `x-admin-voucher`. Body `{ ids: string[] }` untuk menghapus harapan satuan atau bulk dalam satu commit. |
+| `POST /api/admin/reset` | Header `x-admin-voucher`. Memverifikasi SHA-256 constant-time, membatasi 5 percobaan gagal/10 menit, menulis backup ke `data/backups/`, mengosongkan harapan, mempertahankan pengaturan, mengembalikan backup JSON. |
 
 **Konkurensi & penyimpanan**: setiap penulisan membaca dokumen + SHA terbaru, menulis lewat Contents API, dan mengulang hingga 5 kali dengan backoff eksponensial bila GitHub mengembalikan konflik SHA (409/422). Rate limiter bersifat in-memory per instance serverless (cocok untuk skala kecil); untuk traffic tinggi gunakan penyimpanan bersama seperti Redis/KV.
 
@@ -138,19 +140,20 @@ Atau hubungkan repositori ke Vercel (framework Vite, output `dist`). `vercel.jso
 ## Struktur Proyek
 
 ```
-index.html / dashboard.html      Dua halaman Vite (multi-page)
+index.html / dashboard.html / admin.html  Tiga halaman Vite (multi-page)
 src/main.js                      Entry halaman utama (countdown, voice, modal, demo)
-src/dashboard.js                 Entry dasbor (kosmis, harapan, globe, tata surya, reset)
+src/dashboard.js                 Entry dasbor kosmis (tanpa kontrol admin/reset)
+src/admin.js                     Entry dasbor admin (login, pengaturan, hapus, reset)
 src/config.js                    Hash voucher, batas rate limit, apiBase()
 src/lib/                         clock, data, store, audio, geo, voice, cards, session, ui, fireworks, sha256
 src/three/globe.js, solar.js     Scene Three.js (dimuat dinamis / lazy)
-src/styles/                      base, components, fonts, main, dashboard
-src/data/                        countries, greetings (20 bahasa), seed (57 harapan)
+src/styles/                      base, components, fonts, main, dashboard, admin
+src/data/                        countries, greetings (27 bahasa), seed (57 harapan)
 src/assets/fonts/                Font inti + subset kaligrafi lokal
 public/textures/                 Tekstur Bumi (siang, lampu malam, specular)
-shared/validation.js, filter.js  Dipakai bersama klien & serverless
+shared/validation.js, filter.js, settings.js  Dipakai bersama klien & serverless
 server/                          obfuscation, github (commit/backup/retry), http, rateLimit
-api/                             Handler Vercel (quotes, admin/reset)
+api/                             Handler Vercel (quotes, admin/verify, admin/settings, admin/wishes, admin/reset)
 data/wishes.obf                  Dokumen benih terobfuskasi
 tests/                           core.test.mjs, server.test.mjs (node --test)
 scripts/obfuscate-data.mjs       Encode ulang data benih
@@ -158,17 +161,18 @@ scripts/obfuscate-data.mjs       Encode ulang data benih
 
 ## Pengujian
 
-`npm test` menjalankan 19 pengujian tanpa dependensi tambahan:
+`npm test` menjalankan 27 pengujian tanpa dependensi tambahan:
 
 - pemetaan waktu Demo Mode & fase gerbang dasbor (termasuk 1 Januari),
 - format countdown & sisa waktu akses,
 - validasi harapan, sanitasi, filter umpatan leetspeak (dan kata wajar yang tidak boleh tertangkap),
 - round-trip obfuskasi, determinisme, penolakan kunci salah, validasi `data/wishes.obf`,
 - validasi format hash voucher serta tidak adanya batas panjang minimum voucher di frontend,
+- pengaturan global Tulis Harapan: default, sakelar instan, jadwal satu kali, validasi jadwal lampau, dan kontrol reset hanya ada di dasbor admin,
 - jumlah & kelengkapan 27 ucapan (termasuk 7 ucapan daerah/Jaksel baru),
-- alur serverless dengan GitHub tiruan: baca/tulis dokumen, retry konflik 409, backup sebelum reset, penolakan voucher salah (401) tanpa menyentuh GitHub, reset sukses, validasi + cooldown `POST /api/quotes`, dan 503 saat konfigurasi belum lengkap.
+- alur serverless dengan GitHub tiruan: baca/tulis dokumen, retry konflik 409, backup sebelum reset, penolakan voucher salah (401), verifikasi voucher admin, pengaturan global + penolakan `POST /api/quotes` saat nonaktif, hapus harapan satuan/bulk, reset yang mempertahankan pengaturan, validasi + cooldown `POST /api/quotes`, dan 503 saat konfigurasi belum lengkap.
 
-Verifikasi browser (Chromium + Playwright) dilakukan terhadap hasil `npm run build`: 27 ucapan dan animasi stroke, musik autoplay/loop, mute default-unmute tersimpan di IndexedDB dan dipulihkan setelah reload, fallback autoplay setelah interaksi, area gulir quotes dengan lazy loading hingga 57 harapan, pop-up quotes (klik, keyboard, tombol tutup, Escape), voucher pendek tanpa error panjang minimum, reset admin, serta tata letak desktop dan mobile tanpa overflow horizontal.
+Verifikasi browser (Chromium + Playwright) dilakukan terhadap hasil `npm run build`: 27 ucapan dan animasi stroke, musik autoplay/loop, mute default-unmute tersimpan di IndexedDB dan dipulihkan setelah reload, fallback autoplay setelah interaksi, area gulir quotes dengan lazy loading hingga 57 harapan, pop-up quotes (klik, keyboard, tombol tutup, Escape), voucher pendek tanpa error panjang minimum, dasbor admin (login, pengaturan langsung/terjadwal, hapus satuan/bulk, reset dengan unduhan backup), halaman pengguna saat Tulis Harapan nonaktif, dasbor pengguna tanpa kontrol reset, serta tata letak desktop dan mobile tanpa overflow horizontal.
 
 ## Aksesibilitas & Privasi
 

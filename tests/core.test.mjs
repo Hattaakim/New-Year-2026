@@ -12,6 +12,9 @@ import { findProfanity } from '../shared/filter.js';
 import { encodeDocument, decodeDocument, OBFUSCATION_PREFIX } from '../server/obfuscation.js';
 import { VOUCHER_SHA256 } from '../src/config.js';
 import { GREETINGS } from '../src/data/greetings.js';
+import {
+  normalizeAppSettings, publicAppSettings, resolveWritingSettings, validateWritingSettingsInput,
+} from '../shared/settings.js';
 
 const YEAR = 2027;
 
@@ -141,6 +144,58 @@ test('voucher pendek tidak ditolak oleh batas panjang di frontend', () => {
   assert.doesNotMatch(main, /code\.length\s*<\s*16/);
   assert.doesNotMatch(dashboard, /code\.length\s*<\s*16/);
   assert.doesNotMatch(index, /Min\.\s*16 karakter/);
+});
+
+test('pengaturan Tulis Harapan: default, sakelar instan, dan jadwal satu kali', () => {
+  const base = Date.parse('2026-12-31T10:00:00.000Z');
+  assert.deepEqual(normalizeAppSettings(null), { writing: { enabled: true, schedule: null } });
+
+  const scheduled = {
+    enabled: true,
+    schedule: { at: '2026-12-31T11:00:00.000Z', enabled: false },
+  };
+  const before = resolveWritingSettings(scheduled, base);
+  assert.equal(before.enabled, true);
+  assert.equal(before.source, 'instant');
+  assert.equal(before.scheduleApplied, false);
+  assert.equal(before.nextChangeAt, '2026-12-31T11:00:00.000Z');
+
+  const after = resolveWritingSettings(scheduled, base + 60 * 60_000);
+  assert.equal(after.enabled, false);
+  assert.equal(after.source, 'schedule');
+  assert.equal(after.scheduleApplied, true);
+  assert.equal(after.nextChangeAt, null);
+
+  const publicBefore = publicAppSettings({ writing: scheduled }, base);
+  assert.equal(publicBefore.writing.effective.enabled, true);
+  assert.equal(publicBefore.writing.schedule.enabled, false);
+
+  const valid = validateWritingSettingsInput(scheduled, { now: base });
+  assert.equal(valid.ok, true);
+  assert.deepEqual(valid.value, scheduled);
+
+  const past = validateWritingSettingsInput(
+    { enabled: true, schedule: { at: new Date(base - 1).toISOString(), enabled: false } },
+    { now: base },
+  );
+  assert.equal(past.ok, false);
+  assert.match(past.error, /masa depan/);
+  assert.equal(validateWritingSettingsInput({ enabled: 'ya' }, { now: base }).ok, false);
+  assert.equal(validateWritingSettingsInput({ enabled: true, schedule: { enabled: true } }, { now: base }).ok, false);
+});
+
+test('kontrol reset hanya ada di dasbor admin, bukan halaman pengguna', () => {
+  const dashboardHtml = readFileSync(resolve('dashboard.html'), 'utf8');
+  const dashboardJs = readFileSync(resolve('src/dashboard.js'), 'utf8');
+  const mainJs = readFileSync(resolve('src/main.js'), 'utf8');
+  const adminHtml = readFileSync(resolve('admin.html'), 'utf8');
+  assert.doesNotMatch(dashboardHtml, /openResetBtn|resetModal|resetVoucher/);
+  assert.doesNotMatch(dashboardJs, /resetDatabase|bindResetModal|resetModal/);
+  assert.doesNotMatch(mainJs, /resetDatabase/);
+  assert.match(adminHtml, /adminOpenResetBtn/);
+  assert.match(adminHtml, /resetModal/);
+  assert.match(adminHtml, /writingToggleBtn/);
+  assert.match(adminHtml, /adminWishList/);
 });
 
 test('daftar ucapan: 15–30 bahasa, unik, punya terjemahan lengkap', () => {

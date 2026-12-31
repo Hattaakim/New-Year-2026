@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         dashboard: resolve(import.meta.dirname, 'dashboard.html'),
+        admin: resolve(import.meta.dirname, 'admin.html'),
       },
       output: {
         manualChunks(id) {

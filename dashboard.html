@@ -120,7 +120,6 @@
           <div class="overview__head">
             <span class="eyebrow">RINGKASAN MALAM INI</span>
             <span class="source-pill" id="sourcePill"><i></i><span id="sourcePillText">Tersimpan lokal</span></span>
-            <button type="button" class="admin-trigger" id="openResetBtn" title="Akses admin — reset database harapan">Reset data</button>
           </div>
           <div class="overview__stats">
             <div class="overview-stat">
@@ -360,71 +359,6 @@
         </div>
         <div class="modal__buttons quote-modal__actions">
           <button type="button" class="btn btn--wish" data-close-modal="quoteModal">Tutup</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- MODAL: RESET DATABASE (KHUSUS DEMO/ADMIN) -->
-    <div class="modal" id="resetModal" hidden>
-      <div class="modal__backdrop" data-close-modal="resetModal"></div>
-      <div class="modal__dialog modal__dialog--reset glass-panel" role="dialog" aria-modal="true" aria-labelledby="resetTitle" tabindex="-1">
-        <button class="modal__close" type="button" data-close-modal="resetModal" aria-label="Tutup modal reset">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-        </button>
-
-        <div id="resetStep1">
-          <div class="danger-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 19H3L12 3.5Z" /><path d="M12 9.5v4.2" /><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none" /></svg>
-          </div>
-          <p class="eyebrow">AKSES ADMIN · TINDAKAN DESTRUKTIF</p>
-          <h2 id="resetTitle">Reset database harapan?</h2>
-          <p class="modal__text">Sebanyak <strong id="resetCount">0</strong> harapan di <strong>database asli</strong> akan dihapus. Backup JSON otomatis dibuat lebih dulu dan diunduh ke perangkatmu. Data sandbox demo ikut dikosongkan untuk sesi ini.</p>
-          <div class="reset-warning">Tindakan ini tidak dapat dibatalkan dari aplikasi. Simpan berkas backup JSON Anda baik-baik.</div>
-          <div class="field">
-            <label for="resetVoucher">Konfirmasi Kode Voucher Admin</label>
-            <input class="input" id="resetVoucher" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Masukkan kembali kode voucher" />
-            <p class="field__error" id="resetVoucherError" role="alert" hidden></p>
-          </div>
-          <div class="modal__buttons">
-            <button type="button" class="btn btn--ghost" data-close-modal="resetModal">Batal</button>
-            <button type="button" class="btn btn--danger" id="resetNext">Lanjutkan ke konfirmasi kedua →</button>
-          </div>
-        </div>
-
-        <div id="resetStep2" hidden>
-          <div class="danger-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 19H3L12 3.5Z" /><path d="M12 9.5v4.2" /><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none" /></svg>
-          </div>
-          <p class="eyebrow">KONFIRMASI KEDUA DARI DUA</p>
-          <h2>Benar-benar hapus?</h2>
-          <p class="modal__text">Kami akan mengunduh backup JSON ke perangkatmu, lalu mengosongkan database. Ketik <strong>RESET</strong> untuk mengaktifkan tombol hapus.</p>
-          <div class="field">
-            <label for="resetConfirmInput">Ketik RESET</label>
-            <input class="input" id="resetConfirmInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RESET" />
-            <p class="field__error" id="resetFinalError" role="alert" hidden></p>
-          </div>
-          <div class="modal__buttons">
-            <button type="button" class="btn btn--ghost" id="resetBack">← Kembali</button>
-            <button type="button" class="btn btn--danger" id="resetFinal" disabled>
-              <span class="btn__label">Hapus &amp; Unduh Backup</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="resetDone" hidden>
-          <div class="success-orbit success-orbit--sm" aria-hidden="true">
-            <span class="success-orbit__ring"></span>
-            <span class="success-orbit__check">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4L19 6.8" /></svg>
-            </span>
-          </div>
-          <p class="eyebrow">SELESAI</p>
-          <h2>Database berhasil direset.</h2>
-          <p class="modal__text" id="resetDoneText">Backup JSON telah diunduh. Database asli kini kosong.</p>
-          <div class="modal__buttons">
-            <button type="button" class="btn btn--ghost" id="resetDownloadAgain">Unduh Backup Lagi</button>
-            <button type="button" class="btn btn--wish" data-close-modal="resetModal">Tutup</button>
-          </div>
         </div>
       </div>
     </div>

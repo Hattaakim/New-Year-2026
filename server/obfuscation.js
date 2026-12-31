@@ -63,5 +63,10 @@ export function decodeDocument(text, key) {
 }
 
 export function emptyDocument(now = new Date().toISOString()) {
-  return { version: 1, updatedAt: now, wishes: [] };
+  return {
+    version: 1,
+    updatedAt: now,
+    wishes: [],
+    settings: { writing: { enabled: true, schedule: null } },
+  };
 }

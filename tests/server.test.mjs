@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 
 import { encodeDocument, decodeDocument } from '../server/obfuscation.js';
 import { appendWish, loadDocument, resetWishes } from '../server/github.js';
-import { adminResetHandler, quotesHandler } from '../server/http.js';
+import {
+  adminDeleteWishesHandler, adminResetHandler, adminSettingsHandler, adminVerifyHandler, quotesHandler,
+} from '../server/http.js';
 import { resetRateLimitStore } from '../server/rateLimit.js';
 
 const KEY = 'kunci-uji-server';
@@ -27,7 +29,7 @@ function jsonRes(status, data) {
   };
 }
 
-function mockGitHub({ initialWishes = [], failCommits = 0 } = {}) {
+function mockGitHub({ initialWishes = [], initialSettings = null, failCommits = 0 } = {}) {
   const store = new Map();
   let shaCounter = 0;
   let pendingConflicts = failCommits;
@@ -35,6 +37,7 @@ function mockGitHub({ initialWishes = [], failCommits = 0 } = {}) {
 
   if (initialWishes) {
     const doc = { version: 1, updatedAt: '2026-12-31T00:00:00.000Z', wishes: initialWishes };
+    if (initialSettings) doc.settings = initialSettings;
     store.set(CONFIG.dataPath, { text: encodeDocument(doc, KEY), sha: 'sha-0' });
   }
 
@@ -232,6 +235,223 @@ test('POST /api/quotes menolak harapan tidak valid dan menerima yang valid', wit
     await quotesHandler({ method: 'GET', headers: {}, socket: {} }, getRes);
     assert.equal(getRes.statusCode, 200);
     assert.equal(getRes.json().wishes.length, 1);
+  } finally { globalThis.fetch = prevFetch; }
+}));
+
+test('adminVerifyHandler memverifikasi voucher tanpa mengubah data', withEnv(async () => {
+  const { fetchMock, calls } = mockGitHub({ initialWishes: [] });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  try {
+    const okRes = makeRes();
+    await adminVerifyHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.30' },
+      body: '{}',
+      socket: {},
+    }, okRes);
+    assert.equal(okRes.statusCode, 200);
+    assert.equal(okRes.json().ok, true);
+
+    const badRes = makeRes();
+    await adminVerifyHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': 'salah', 'x-forwarded-for': '203.0.113.31' },
+      body: '{}',
+      socket: {},
+    }, badRes);
+    assert.equal(badRes.statusCode, 401);
+    assert.equal(badRes.json().error, 'invalid_voucher');
+    assert.equal(calls.length, 0);
+  } finally { globalThis.fetch = prevFetch; }
+}));
+
+test('adminSettingsHandler mengubah sakelar global dan server menolak harapan baru saat nonaktif', withEnv(async () => {
+  resetRateLimitStore();
+  const { fetchMock, store } = mockGitHub({ initialWishes: [sampleWish(1)] });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  try {
+    const disabledRes = makeRes();
+    await adminSettingsHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.32' },
+      body: JSON.stringify({ writing: { enabled: false, schedule: null } }),
+      socket: {},
+    }, disabledRes);
+    assert.equal(disabledRes.statusCode, 200);
+    assert.equal(disabledRes.json().settings.writing.effective.enabled, false);
+    const saved = decodeDocument(store.get(CONFIG.dataPath).text, KEY);
+    assert.equal(saved.settings.writing.enabled, false);
+
+    const getRes = makeRes();
+    await quotesHandler({ method: 'GET', headers: {}, socket: {} }, getRes);
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.json().settings.writing.enabled, false);
+
+    const rejectedRes = makeRes();
+    await quotesHandler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.33' },
+      body: JSON.stringify({ alias: 'Uji', quote: 'Harapan yang ditolak saat dinonaktifkan.', countryCode: 'ID' }),
+      socket: {},
+    }, rejectedRes);
+    assert.equal(rejectedRes.statusCode, 403);
+    assert.equal(rejectedRes.json().error, 'writing_disabled');
+    assert.equal(rejectedRes.json().writingDisabled, true);
+    assert.equal(decodeDocument(store.get(CONFIG.dataPath).text, KEY).wishes.length, 1);
+
+    const futureAt = new Date(Date.now() + 60 * 60_000).toISOString();
+    const scheduleRes = makeRes();
+    await adminSettingsHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.34' },
+      body: JSON.stringify({ writing: { enabled: true, schedule: { at: futureAt, enabled: false } } }),
+      socket: {},
+    }, scheduleRes);
+    assert.equal(scheduleRes.statusCode, 200);
+    const scheduleData = scheduleRes.json();
+    assert.equal(scheduleData.settings.writing.effective.enabled, true);
+    assert.equal(scheduleData.settings.writing.effective.nextChangeAt, futureAt);
+    assert.equal(scheduleData.settings.writing.schedule.enabled, false);
+  } finally { globalThis.fetch = prevFetch; }
+}));
+
+test('adminSettingsHandler menolak voucher salah, payload salah, dan jadwal lampau', withEnv(async () => {
+  const { fetchMock, calls } = mockGitHub({ initialWishes: [] });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  try {
+    const authRes = makeRes();
+    await adminSettingsHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': 'voucher-salah', 'x-forwarded-for': '203.0.113.35' },
+      body: JSON.stringify({ writing: { enabled: false, schedule: null } }),
+      socket: {},
+    }, authRes);
+    assert.equal(authRes.statusCode, 401);
+
+    const validationRes = makeRes();
+    await adminSettingsHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.36' },
+      body: JSON.stringify({
+        writing: { enabled: true, schedule: { at: new Date(Date.now() - 1000).toISOString(), enabled: false } },
+      }),
+      socket: {},
+    }, validationRes);
+    assert.equal(validationRes.statusCode, 422);
+    assert.equal(validationRes.json().error, 'validation_failed');
+    assert.equal(calls.length, 0);
+  } finally { globalThis.fetch = prevFetch; }
+}));
+
+test('adminDeleteWishesHandler menghapus satu dan banyak harapan sekaligus', withEnv(async () => {
+  const initial = [sampleWish(1), sampleWish(2), sampleWish(3), sampleWish(4)];
+  const { fetchMock, store } = mockGitHub({ initialWishes: initial });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  try {
+    const singleRes = makeRes();
+    await adminDeleteWishesHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.37' },
+      body: JSON.stringify({ ids: [sampleWish(2).id] }),
+      socket: {},
+    }, singleRes);
+    assert.equal(singleRes.statusCode, 200);
+    assert.equal(singleRes.json().deletedCount, 1);
+    assert.equal(singleRes.json().remaining, 3);
+
+    const bulkRes = makeRes();
+    await adminDeleteWishesHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.38' },
+      body: JSON.stringify({ ids: [sampleWish(1).id, sampleWish(3).id, sampleWish(1).id, 'tidak-ada'] }),
+      socket: {},
+    }, bulkRes);
+    assert.equal(bulkRes.statusCode, 200);
+    assert.equal(bulkRes.json().deletedCount, 2);
+    assert.equal(bulkRes.json().remaining, 1);
+    assert.deepEqual(
+      bulkRes.json().deletedIds.sort(),
+      [sampleWish(1).id, sampleWish(3).id].sort(),
+    );
+    const remaining = decodeDocument(store.get(CONFIG.dataPath).text, KEY).wishes;
+    assert.deepEqual(remaining.map((wish) => wish.id), [sampleWish(4).id]);
+
+    const badRes = makeRes();
+    await adminDeleteWishesHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.39' },
+      body: JSON.stringify({ ids: [] }),
+      socket: {},
+    }, badRes);
+    assert.equal(badRes.statusCode, 422);
+  } finally { globalThis.fetch = prevFetch; }
+}));
+
+test('jadwal Tulis Harapan yang sudah lewat berlaku tanpa cron dan menolak POST', withEnv(async () => {
+  resetRateLimitStore();
+  const pastAt = new Date(Date.now() - 60_000).toISOString();
+  const { fetchMock, store } = mockGitHub({
+    initialWishes: [sampleWish(1)],
+    initialSettings: {
+      writing: { enabled: true, schedule: { at: pastAt, enabled: false } },
+    },
+  });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  try {
+    const getRes = makeRes();
+    await quotesHandler({ method: 'GET', headers: {}, socket: {} }, getRes);
+    assert.equal(getRes.statusCode, 200);
+    const settings = getRes.json().settings.writing;
+    assert.equal(settings.enabled, true);
+    assert.equal(settings.effective.enabled, false);
+    assert.equal(settings.effective.source, 'schedule');
+    assert.equal(settings.effective.scheduleApplied, true);
+
+    const postRes = makeRes();
+    await quotesHandler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.42' },
+      body: JSON.stringify({ alias: 'Uji', quote: 'Harapan yang harus ditolak oleh jadwal.', countryCode: 'ID' }),
+      socket: {},
+    }, postRes);
+    assert.equal(postRes.statusCode, 403);
+    assert.equal(postRes.json().error, 'writing_disabled');
+    assert.equal(postRes.json().settings.writing.effective.enabled, false);
+    assert.equal(decodeDocument(store.get(CONFIG.dataPath).text, KEY).wishes.length, 1);
+  } finally { globalThis.fetch = prevFetch; }
+}));
+
+test('resetWishes mempertahankan pengaturan global Tulis Harapan', withEnv(async () => {
+  const { fetchMock, store } = mockGitHub({ initialWishes: [sampleWish(1)] });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock;
+  try {
+    const settingsRes = makeRes();
+    await adminSettingsHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.40' },
+      body: JSON.stringify({ writing: { enabled: false, schedule: null } }),
+      socket: {},
+    }, settingsRes);
+    assert.equal(settingsRes.statusCode, 200);
+
+    const resetRes = makeRes();
+    await adminResetHandler({
+      method: 'POST',
+      headers: { 'x-admin-voucher': VOUCHER, 'x-forwarded-for': '203.0.113.41' },
+      body: '{}',
+      socket: {},
+    }, resetRes);
+    assert.equal(resetRes.statusCode, 200);
+    const live = decodeDocument(store.get(CONFIG.dataPath).text, KEY);
+    assert.equal(live.wishes.length, 0);
+    assert.equal(live.settings.writing.enabled, false);
+    assert.equal(resetRes.json().settings.writing.enabled, false);
   } finally { globalThis.fetch = prevFetch; }
 }));
 

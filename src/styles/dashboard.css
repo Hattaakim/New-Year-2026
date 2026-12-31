@@ -4,7 +4,7 @@
 
 /* ==========================================================================
    LUMEN · dashboard.css — Dasbor kosmis (ringkasan, kosmis, bumi, harapan,
-   tata surya, modal reset)
+   tata surya)
    ========================================================================== */
 
 /* --------------------------------- Topbar --------------------------------- */
@@ -126,19 +126,6 @@
 .source-pill.is-sandbox { color: #ffe4b3; border-color: rgba(246, 200, 125, 0.34); }
 .source-pill.is-sandbox i { background: var(--gold-strong); box-shadow: 0 0 10px rgba(255, 208, 140, 0.9); }
 
-.admin-trigger {
-  padding: 6px 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 107, 125, 0.22);
-  background: rgba(255, 107, 125, 0.06);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #ffadb7;
-  transition: background 0.25s, border-color 0.25s, color 0.25s;
-}
-.admin-trigger:hover { background: rgba(255, 107, 125, 0.16); border-color: rgba(255, 107, 125, 0.46); color: #fff; }
 
 .overview__stats {
   display: grid;
@@ -1124,12 +1111,6 @@
   height: 100%;
   pointer-events: none;
 }
-
-/* ------------------------- Penyesuaian modal reset ------------------------- */
-
-.modal__dialog--reset .danger-icon { margin-bottom: 14px; }
-.modal__dialog--reset .field { margin-top: 16px; }
-.modal__dialog--reset .modal__buttons { margin-top: 20px; }
 
 /* -------------------------------- Responsif -------------------------------- */
 

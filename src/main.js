@@ -2,7 +2,7 @@ import { VOUCHER_SHA256 } from './config.js';
 import { COUNTRIES, countryName, flagEmoji } from './data/countries.js';
 import {
   enableDemo, disableDemo, formatAccessRemaining, formatCountdown, formatDateId,
-  formatClock, getDemoSlider, getNewYearContext, initClock, isDemo, localTimeZone, nowMs,
+  formatClock, formatDateTimeId, getDemoSlider, getNewYearContext, initClock, isDemo, localTimeZone, nowMs,
 } from './lib/clock.js';
 import { initVoice } from './lib/voice.js';
 import { mountSoundToggle, sound } from './lib/audio.js';
@@ -18,6 +18,7 @@ import {
 import { Fireworks } from './lib/fireworks.js';
 import { renderWishCards } from './lib/cards.js';
 import { openQuoteModal } from './lib/quoteModal.js';
+import { resolveWritingSettings, writingDisabledMessage } from '../shared/settings.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -57,6 +58,7 @@ const el = {
   // actions
   openWishBtn: $('#openWishBtn'),
   openWishBtn2: $('#openWishBtn2'),
+  writeClosedNotice: $('#writeClosedNotice'),
   // latest
   latestStats: $('#latestStats'),
   latestGrid: $('#latestGrid'),
@@ -83,6 +85,9 @@ const state = {
   latestWishes: [],
   latestRendered: 0,
   latestScrollBound: false,
+  appSettings: null,
+  writingKey: '',
+  writingEffective: { enabled: true },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -91,6 +96,59 @@ const state = {
 
 function setText(node, value) {
   if (node && node.textContent !== value) node.textContent = value;
+}
+
+/* -------------------------------------------------------------------------- */
+/*                        Status global Tulis Harapan                        */
+/* -------------------------------------------------------------------------- */
+
+function applyWritingSettings(settings, { force = false } = {}) {
+  if (settings) state.appSettings = settings;
+  const raw = state.appSettings?.writing || { enabled: true, schedule: null };
+  const effective = resolveWritingSettings(raw, Date.now());
+  const key = [effective.enabled, effective.source, effective.scheduleApplied, effective.nextChangeAt || ''].join('|');
+  if (!force && key === state.writingKey) return effective;
+
+  state.writingKey = key;
+  state.writingEffective = effective;
+  const disabled = !effective.enabled;
+  const buttons = [el.openWishBtn, el.openWishBtn2, el.celebrationWishBtn].filter(Boolean);
+  buttons.forEach((btn) => {
+    btn.disabled = disabled;
+    btn.classList.toggle('is-writing-closed', disabled);
+    if (disabled) {
+      if (btn.dataset.baseTitle === undefined) btn.dataset.baseTitle = btn.getAttribute('title') || '';
+      btn.setAttribute('title', 'Tulis Harapan sedang dinonaktifkan oleh admin.');
+      btn.setAttribute('aria-disabled', 'true');
+    } else {
+      btn.removeAttribute('aria-disabled');
+      if (btn.dataset.baseTitle !== undefined) {
+        const base = btn.dataset.baseTitle;
+        if (base) btn.setAttribute('title', base); else btn.removeAttribute('title');
+      }
+    }
+  });
+
+  if (el.writeClosedNotice) {
+    if (disabled) {
+      let message = `${writingDisabledMessage()} Fitur Tulis Harapan akan tersedia kembali setelah admin mengaktifkannya.`;
+      if (effective.nextChangeAt) {
+        const time = formatDateTimeId(Date.parse(effective.nextChangeAt));
+        const action = effective.nextChangeEnabled ? 'diaktifkan' : 'dinonaktifkan';
+        message += ` Perubahan terjadwal: ${action} pada ${time}.`;
+      }
+      el.writeClosedNotice.textContent = message;
+      el.writeClosedNotice.hidden = false;
+    } else {
+      el.writeClosedNotice.textContent = '';
+      el.writeClosedNotice.hidden = true;
+    }
+  }
+
+  if (disabled && wish.modal && !wish.modal.hidden) {
+    showFormError(writingDisabledMessage(), 'writing');
+  }
+  return effective;
 }
 
 function updateCountdown(ctx) {
@@ -175,6 +233,7 @@ function onTick(ctx) {
   updateCountdown(ctx);
   updateLocalClock();
   checkCelebration(ctx);
+  applyWritingSettings();
 }
 
 function updateLocalClock() {
@@ -349,6 +408,7 @@ async function loadLatest() {
   }
   if (seq !== latestSeq) return;
   const { wishes, source } = result;
+  applyWritingSettings(result.settings, { force: true });
   state.latestWishes = wishes;
   state.latestRendered = 0;
   el.latestGrid.replaceChildren();
@@ -536,6 +596,10 @@ function showWishForm() {
 
 function openWishModal({ keepValues = false } = {}) {
   if (!wish.modal) return;
+  if (!state.writingEffective.enabled) {
+    toast(writingDisabledMessage(), { variant: 'info' });
+    return;
+  }
   ensureCountryOptions();
   showWishForm();
   clearWishErrors();
@@ -585,6 +649,10 @@ function bindWishModal() {
     event.preventDefault();
     if (wishState.submitting) return;
     clearWishErrors();
+    if (!state.writingEffective.enabled) {
+      showFormError(writingDisabledMessage(), 'writing');
+      return;
+    }
 
     const payload = {
       alias: wish.alias?.value ?? '',
@@ -628,6 +696,9 @@ function bindWishModal() {
         showFormError(error.message || 'Tunggu sebentar sebelum mengirim lagi.', 'rate');
       } else if (error?.name === 'ApiError' && error.status === 429) {
         showFormError(error.message || 'Terlalu banyak permintaan. Coba lagi nanti.', 'rate');
+      } else if (error?.code === 'writing_disabled' || error?.status === 403) {
+        if (error?.payload?.settings) applyWritingSettings(error.payload.settings, { force: true });
+        showFormError(error?.message || writingDisabledMessage(), 'writing');
       } else if (error?.name === 'ValidationError') {
         showFormError(error.message || 'Harapan belum valid.', 'validation');
       } else {

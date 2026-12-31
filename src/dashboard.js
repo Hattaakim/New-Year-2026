@@ -6,12 +6,9 @@ import {
 } from './lib/clock.js';
 import { mountSoundToggle, sound } from './lib/audio.js';
 import { mountDemoBar, startClockTicker } from './lib/session.js';
+import { getAllWishes, sourceLabel, summarizeWishes } from './lib/data.js';
 import {
-  backupFilename, downloadJson, getAllWishes, resetDatabase, sourceLabel, summarizeWishes,
-} from './lib/data.js';
-import {
-  $, $$, toast, openModal, closeModal, setButtonLoading, showFieldError,
-  prefersReducedMotion, isMobileViewport, formatNumberId, sessionGet, sessionSet,
+  $, $$, toast, prefersReducedMotion, isMobileViewport, formatNumberId, sessionGet, sessionSet,
 } from './lib/ui.js';
 import { renderWishCards, foldSearch } from './lib/cards.js';
 import { openQuoteModal } from './lib/quoteModal.js';
@@ -97,21 +94,6 @@ const el = {
   solarExitClimax: $('#solarExitClimax'),
   solarCelebrate: $('#solarCelebrate'),
   solarLegend: $('#solarLegend'),
-  resetModal: $('#resetModal'),
-  openResetBtn: $('#openResetBtn'),
-  resetStep1: $('#resetStep1'),
-  resetStep2: $('#resetStep2'),
-  resetDone: $('#resetDone'),
-  resetCount: $('#resetCount'),
-  resetVoucher: $('#resetVoucher'),
-  resetVoucherError: $('#resetVoucherError'),
-  resetNext: $('#resetNext'),
-  resetConfirmInput: $('#resetConfirmInput'),
-  resetFinalError: $('#resetFinalError'),
-  resetFinal: $('#resetFinal'),
-  resetBack: $('#resetBack'),
-  resetDoneText: $('#resetDoneText'),
-  resetDownloadAgain: $('#resetDownloadAgain'),
   celebrationCanvas: $('#dashCelebrationCanvas'),
   footerYear: $('#footerYear'),
 };
@@ -134,8 +116,6 @@ const state = {
   celebrationTimer: 0,
   fw: null,
   fireworkStopTimer: 0,
-  resetBackup: null,
-  resetWorking: false,
   loadSeq: 0,
 };
 
@@ -633,118 +613,6 @@ function handlePhaseChange(ctx) {
 }
 
 /* -------------------------------------------------------------------------- */
-/*                            Modal reset database                            */
-/* -------------------------------------------------------------------------- */
-
-function setResetStep(step) {
-  if (el.resetStep1) el.resetStep1.hidden = step !== 1;
-  if (el.resetStep2) el.resetStep2.hidden = step !== 2;
-  if (el.resetDone) el.resetDone.hidden = step !== 'done';
-}
-
-function openResetModal() {
-  state.resetBackup = null;
-  setResetStep(1);
-  if (el.resetVoucher) el.resetVoucher.value = '';
-  if (el.resetConfirmInput) el.resetConfirmInput.value = '';
-  showFieldError(el.resetVoucher, el.resetVoucherError, '');
-  showFieldError(el.resetConfirmInput, el.resetFinalError, '');
-  if (el.resetFinal) el.resetFinal.disabled = true;
-  if (el.resetNext) el.resetNext.disabled = false;
-  const count = isDemo() ? state.summary.total : state.summary.total;
-  setText(el.resetCount, formatNumberId(count));
-  openModal('resetModal', { focus: '#resetVoucher' });
-}
-
-function bindResetModal() {
-  el.openResetBtn?.addEventListener('click', openResetModal);
-
-  el.resetNext?.addEventListener('click', () => {
-    if (!el.resetVoucher) return;
-    const code = el.resetVoucher.value.trim();
-    if (!code) {
-      showFieldError(el.resetVoucher, el.resetVoucherError, 'Masukkan kode voucher admin terlebih dahulu.');
-      el.resetVoucher.focus();
-      return;
-    }
-    showFieldError(el.resetVoucher, el.resetVoucherError, '');
-    setResetStep(2);
-    if (el.resetConfirmInput) el.resetConfirmInput.value = '';
-    if (el.resetFinal) el.resetFinal.disabled = true;
-    requestAnimationFrame(() => el.resetConfirmInput?.focus({ preventScroll: true }));
-  });
-
-  el.resetConfirmInput?.addEventListener('input', () => {
-    const ok = el.resetConfirmInput.value.trim().toUpperCase() === 'RESET';
-    if (el.resetFinal) el.resetFinal.disabled = !ok || state.resetWorking;
-    if (ok) showFieldError(el.resetConfirmInput, el.resetFinalError, '');
-  });
-
-  el.resetBack?.addEventListener('click', () => {
-    setResetStep(1);
-    requestAnimationFrame(() => el.resetVoucher?.focus({ preventScroll: true }));
-  });
-
-  el.resetFinal?.addEventListener('click', async () => {
-    if (state.resetWorking) return;
-    if (el.resetConfirmInput?.value.trim().toUpperCase() !== 'RESET') {
-      showFieldError(el.resetConfirmInput, el.resetFinalError, 'Ketik RESET untuk mengonfirmasi.');
-      return;
-    }
-    const voucher = el.resetVoucher?.value.trim() || '';
-    if (!voucher) {
-      setResetStep(1);
-      return;
-    }
-    state.resetWorking = true;
-    setButtonLoading(el.resetFinal, true, 'Menghapus...');
-    try {
-      const result = await resetDatabase({ voucher });
-      const backup = result.backup;
-      state.resetBackup = backup;
-      const filename = result.backupFile ? String(result.backupFile).split('/').pop() : backupFilename('lumen-backup');
-      downloadJson(filename, backup);
-      const where = result.source === 'github' ? 'GitHub (dan cache lokal)' : 'penyimpanan lokal perangkat ini';
-      setText(
-        el.resetDoneText,
-        `Backup JSON berisi ${formatNumberId(backup.count || 0)} harapan telah diunduh. Database asli di ${where} kini kosong.`,
-      );
-      setResetStep('done');
-      toast('Database berhasil direset. Backup JSON telah diunduh.', { variant: 'gold', duration: 6000 });
-      sound.playSuccess();
-      await loadWishes();
-    } catch (error) {
-      const message = error?.message || 'Reset gagal. Coba lagi.';
-      if (error?.status === 401 || error?.status === 403 || error?.code === 'invalid_voucher') {
-        setResetStep(1);
-        showFieldError(el.resetVoucher, el.resetVoucherError, message);
-        requestAnimationFrame(() => el.resetVoucher?.focus({ preventScroll: true }));
-      } else {
-        showFieldError(el.resetConfirmInput, el.resetFinalError, message);
-      }
-    } finally {
-      state.resetWorking = false;
-      setButtonLoading(el.resetFinal, false);
-      if (el.resetFinal) {
-        el.resetFinal.disabled = el.resetConfirmInput?.value.trim().toUpperCase() !== 'RESET';
-      }
-    }
-  });
-
-  el.resetDownloadAgain?.addEventListener('click', () => {
-    if (!state.resetBackup) return;
-    downloadJson(backupFilename('lumen-backup'), state.resetBackup);
-  });
-
-  el.resetModal?.addEventListener('lumen:modalclose', () => {
-    if (state.resetWorking) return;
-  });
-  // Klik di backdrop ditangani ui.js; jangan biarkan klik di dalam dialog menutup modal.
-  el.resetModal?.querySelector('.modal__dialog')?.addEventListener('click', (event) => event.stopPropagation());
-  void closeModal;
-}
-
-/* -------------------------------------------------------------------------- */
 /*                                    Boot                                    */
 /* -------------------------------------------------------------------------- */
 
@@ -786,7 +654,6 @@ function boot() {
   bindHumanBasis();
   bindWishControls();
   bindSolarControls();
-  bindResetModal();
   renderSolarLegend();
 
   loadWishes().then(() => {

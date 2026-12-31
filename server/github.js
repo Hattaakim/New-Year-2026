@@ -1,4 +1,5 @@
 import { decodeDocument, encodeDocument, emptyDocument } from './obfuscation.js';
+import { normalizeAppSettings, resolveWritingSettings } from '../shared/settings.js';
 
 export class ConfigError extends Error {
   constructor(message) {
@@ -155,12 +156,44 @@ export async function mutateDocument(mutator, { message = 'chore(data): perbarui
 export async function appendWish(wish, config = getStorageConfig()) {
   return mutateDocument((doc) => {
     if (!Array.isArray(doc.wishes)) doc.wishes = [];
+    const writing = resolveWritingSettings(normalizeAppSettings(doc.settings).writing);
+    if (!writing.enabled) {
+      throw new GitHubError('Tulis Harapan sedang dinonaktifkan oleh admin.', 403, 'writing_disabled');
+    }
+    doc.settings = normalizeAppSettings(doc.settings);
     if (doc.wishes.length >= 5000) {
       throw new GitHubError('Kapasitas dinding harapan sudah penuh (5.000 dokumen).', 507, 'capacity_full');
     }
     doc.wishes.unshift(wish);
     return { doc };
   }, { message: 'feat(wishes): tambah satu harapan tahun baru' }, config);
+}
+
+/** Perbarui pengaturan global aplikasi di dokumen data. */
+export async function updateAppSettings(settings, config = getStorageConfig()) {
+  return mutateDocument((doc) => {
+    doc.settings = normalizeAppSettings(settings);
+    return { doc, meta: { settings: doc.settings } };
+  }, { message: 'chore(settings): perbarui pengaturan global aplikasi' }, config);
+}
+
+/** Hapus harapan berdasarkan daftar id (satuan atau bulk) dalam satu commit. */
+export async function deleteWishesByIds(ids, config = getStorageConfig()) {
+  const targets = new Set((Array.isArray(ids) ? ids : []).map((id) => String(id)));
+  return mutateDocument((doc) => {
+    const before = Array.isArray(doc.wishes) ? doc.wishes : [];
+    const deletedIds = [];
+    const remaining = [];
+    for (const wish of before) {
+      if (targets.has(String(wish?.id))) deletedIds.push(wish.id);
+      else remaining.push(wish);
+    }
+    doc.wishes = remaining;
+    return {
+      doc,
+      meta: { deletedIds, deletedCount: deletedIds.length, remaining: remaining.length },
+    };
+  }, { message: 'chore(wishes): hapus harapan terpilih' }, config);
 }
 
 /**
@@ -182,7 +215,12 @@ export async function resetWishes(config = getStorageConfig()) {
         message: `chore(backup): arsipkan ${doc.wishes.length} harapan sebelum reset`,
       });
     }
-    const nextDoc = { version: 1, updatedAt: new Date().toISOString(), wishes: [] };
+    const nextDoc = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      wishes: [],
+      settings: normalizeAppSettings(doc.settings),
+    };
     try {
       const commit = await writeFile(config, {
         path: config.dataPath,

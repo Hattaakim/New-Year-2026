@@ -1,8 +1,12 @@
 import { RATE_LIMIT, VOUCHER_SHA256, apiBase } from '../config.js';
 import { nowMs } from './clock.js';
-import { localAdd, localGetAll, localReplaceAll, localReset } from './store.js';
+import { getPreference, localAdd, localGetAll, localReplaceAll, localReset, setPreference } from './store.js';
 import { sanitizeStoredWish, validateWishInput } from '../../shared/validation.js';
 import { sha256Hex } from './sha256.js';
+import {
+  normalizeAppSettings, normalizeWritingSettings, publicAppSettings, resolveWritingSettings,
+  validateWritingSettingsInput, writingDisabledMessage,
+} from '../../shared/settings.js';
 
 const SANDBOX_KEY = 'lumen_demo_sandbox_v1';
 const POST_TIMES_KEY = 'lumen_post_times_v1';
@@ -35,6 +39,33 @@ function sortNewest(wishes) {
 
 function emitWishesChanged(detail = {}) {
   try { window.dispatchEvent(new CustomEvent('lumen:wishes', { detail })); } catch { /* ignore */ }
+}
+
+const SETTINGS_PREF_KEY = 'app_settings';
+
+function emitSettingsChanged(settings) {
+  try { window.dispatchEvent(new CustomEvent('lumen:settings', { detail: { settings } })); } catch { /* ignore */ }
+}
+
+async function readCachedSettings() {
+  let stored = null;
+  try { stored = await getPreference(SETTINGS_PREF_KEY, null); } catch { stored = null; }
+  return normalizeAppSettings(stored);
+}
+
+async function cacheSettings(settings) {
+  const normalized = normalizeAppSettings(settings);
+  try { await setPreference(SETTINGS_PREF_KEY, normalized); } catch { /* penyimpanan preferensi opsional */ }
+  emitSettingsChanged(normalized);
+  return publicAppSettings(normalized);
+}
+
+async function cachedPublicSettings() {
+  return publicAppSettings(await readCachedSettings());
+}
+
+function errorDescription(error) {
+  return error?.message || 'Permintaan gagal.';
 }
 
 /* ------------------------------ Sandbox demo ------------------------------ */
@@ -164,11 +195,15 @@ async function getRealWishes() {
       const data = await apiRequest('/quotes');
       const wishes = sortNewest((Array.isArray(data.wishes) ? data.wishes : []).map(sanitizeStoredWish).filter(Boolean));
       await localReplaceAll(wishes);
+      const settings = data.settings
+        ? await cacheSettings(data.settings)
+        : await cachedPublicSettings();
       return {
         wishes,
         source: 'github',
         meta: { ...(data.meta || {}), syncedAt: new Date().toISOString() },
         syncError: null,
+        settings,
       };
     } catch (error) {
       const cached = sortNewest(await localGetAll());
@@ -177,11 +212,18 @@ async function getRealWishes() {
         source: 'local',
         meta: { fallback: true },
         syncError: error?.message || 'Sinkronisasi gagal.',
+        settings: await cachedPublicSettings(),
       };
     }
   }
   const local = sortNewest(await localGetAll());
-  return { wishes: local, source: 'local', meta: { fallback: true }, syncError: null };
+  return {
+    wishes: local,
+    source: 'local',
+    meta: { fallback: true },
+    syncError: null,
+    settings: await cachedPublicSettings(),
+  };
 }
 
 /**
@@ -202,9 +244,22 @@ export async function getAllWishes({ demo = false } = {}) {
       }));
       sandbox = { wishes };
       writeSandbox(sandbox.wishes);
+      return {
+        wishes: sortNewest(wishes.map(sanitizeStoredWish).filter(Boolean)),
+        source: 'sandbox',
+        meta: { virtual: true },
+        syncError: null,
+        settings: real.settings,
+      };
     }
     const wishes = sortNewest(sandbox.wishes.map(sanitizeStoredWish).filter(Boolean));
-    return { wishes, source: 'sandbox', meta: { virtual: true }, syncError: null };
+    return {
+      wishes,
+      source: 'sandbox',
+      meta: { virtual: true },
+      syncError: null,
+      settings: await cachedPublicSettings(),
+    };
   }
   return getRealWishes();
 }
@@ -236,6 +291,17 @@ function normalizeInput(input) {
  * - Demo Mode   → hanya ke sandbox sesi (tidak menyentuh data asli/GitHub).
  * - Mode asli   → POST ke /api/quotes; bila server tidak tersedia → fallback lokal.
  */
+async function assertLocalWritingOpen() {
+  const settings = await readCachedSettings();
+  const writing = resolveWritingSettings(settings.writing, Date.now());
+  if (!writing.enabled) {
+    throw new ApiError(403, 'writing_disabled', writingDisabledMessage(), {
+      writingDisabled: true,
+      settings: publicAppSettings(settings),
+    });
+  }
+}
+
 export async function createWish(rawInput, { demo = false } = {}) {
   const validation = validateWishInput(normalizeInput(rawInput));
   if (!validation.ok) {
@@ -244,6 +310,8 @@ export async function createWish(rawInput, { demo = false } = {}) {
     error.errors = validation.errors;
     throw error;
   }
+
+  if (demo || !apiBase()) await assertLocalWritingOpen();
 
   const limit = getClientRateLimit();
   if (!limit.allowed) {
@@ -287,6 +355,7 @@ export async function createWish(rawInput, { demo = false } = {}) {
         if ([400, 401, 403, 413, 422].includes(error.status)) throw error;
       }
       // Gangguan jaringan / server belum siap → simpan lokal agar harapan tidak hilang.
+      await assertLocalWritingOpen();
       const fallback = await saveLocalWish(value);
       return { ...fallback, warning: 'Server sedang tidak dapat dihubungi. Harapanmu tersimpan aman di perangkat ini.' };
     }
@@ -335,10 +404,12 @@ export async function resetDatabase({ voucher }) {
     }
     await localReplaceAll([]);
     writeSandbox([]);
+    if (data.settings) await cacheSettings(data.settings);
     emitWishesChanged({ source: 'reset-remote' });
     return {
       backup: data.backup || { exportedAt: new Date().toISOString(), schemaVersion: 1, count: 0, wishes: [] },
       backupFile: data.backupFile || null,
+      settings: data.settings || null,
       source: 'github',
       meta: data.meta || {},
     };
@@ -359,6 +430,127 @@ export async function resetDatabase({ voucher }) {
   writeSandbox([]);
   emitWishesChanged({ source: 'reset-local' });
   return { backup, backupFile: null, source: 'local', meta: {} };
+}
+
+/** Verifikasi voucher admin: server lebih dulu bila API aktif, lalu fallback hash lokal. */
+export async function verifyAdminVoucher(voucher) {
+  const code = String(voucher || '');
+  if (!code) throw new ApiError(400, 'voucher_required', 'Masukkan kode voucher admin terlebih dahulu.');
+  if (apiBase()) {
+    try {
+      await apiRequest('/admin/verify', {
+        method: 'POST',
+        headers: { 'x-admin-voucher': code },
+        body: '{}',
+        timeoutMs: 15000,
+      });
+      return { ok: true, source: 'server' };
+    } catch (error) {
+      if (error instanceof ApiError && error.status !== 0) throw error;
+      // Server tidak dapat dihubungi: fallback pemeriksaan hash lokal.
+    }
+  }
+  const hash = await sha256Hex(code);
+  if (hash !== VOUCHER_SHA256) {
+    throw new ApiError(401, 'invalid_voucher', 'Kode voucher admin tidak valid.');
+  }
+  return { ok: true, source: 'local' };
+}
+
+/** Perbarui pengaturan global aplikasi (khusus admin). */
+export async function updateWritingSettings({ voucher, writing }) {
+  const code = String(voucher || '');
+  if (!code) throw new ApiError(400, 'voucher_required', 'Sesi admin tidak valid. Silakan masuk kembali.');
+  const validation = validateWritingSettingsInput(writing);
+  if (!validation.ok) {
+    throw new ApiError(422, 'validation_failed', validation.error, { errors: { writing: validation.error } });
+  }
+  const payload = { writing: validation.value };
+
+  if (apiBase()) {
+    let data;
+    try {
+      data = await apiRequest('/admin/settings', {
+        method: 'POST',
+        headers: { 'x-admin-voucher': code },
+        body: payload,
+        timeoutMs: 20000,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0) {
+        throw new ApiError(0, 'network_error', 'Server tidak dapat dihubungi. Pengaturan global tidak diubah.');
+      }
+      throw error;
+    }
+    const settings = await cacheSettings(data.settings || payload);
+    return { settings, source: 'github', meta: data.meta || {} };
+  }
+
+  const hash = await sha256Hex(code);
+  if (hash !== VOUCHER_SHA256) {
+    throw new ApiError(401, 'invalid_voucher', 'Kode voucher admin tidak valid.');
+  }
+  const settings = await cacheSettings(payload);
+  return { settings, source: 'local', meta: {} };
+}
+
+/** Hapus harapan satuan atau bulk (khusus admin). */
+export async function deleteWishesAdmin({ voucher, ids }) {
+  const code = String(voucher || '');
+  if (!code) throw new ApiError(400, 'voucher_required', 'Sesi admin tidak valid. Silakan masuk kembali.');
+  const cleanIds = [...new Set((Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean))];
+  if (!cleanIds.length) throw new ApiError(422, 'validation_failed', 'Pilih minimal satu harapan untuk dihapus.');
+
+  if (apiBase()) {
+    let data;
+    try {
+      data = await apiRequest('/admin/wishes', {
+        method: 'POST',
+        headers: { 'x-admin-voucher': code },
+        body: { ids: cleanIds },
+        timeoutMs: 20000,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0) {
+        throw new ApiError(0, 'network_error', 'Server tidak dapat dihubungi. Harapan tidak dihapus.');
+      }
+      throw error;
+    }
+    const deletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+    const deletedSet = new Set(deletedIds.map(String));
+    const local = await localGetAll();
+    await localReplaceAll(local.filter((wish) => !deletedSet.has(String(wish.id))));
+    const sandbox = readSandbox();
+    if (sandbox) writeSandbox(sandbox.wishes.filter((wish) => !deletedSet.has(String(wish.id))));
+    emitWishesChanged({ source: 'admin-delete', ids: deletedIds });
+    return {
+      deletedIds,
+      deletedCount: data.deletedCount ?? deletedIds.length,
+      remaining: data.remaining ?? null,
+      source: 'github',
+      meta: data.meta || {},
+    };
+  }
+
+  const hash = await sha256Hex(code);
+  if (hash !== VOUCHER_SHA256) {
+    throw new ApiError(401, 'invalid_voucher', 'Kode voucher admin tidak valid.');
+  }
+  const target = new Set(cleanIds);
+  const local = await localGetAll();
+  const deletedIds = local.filter((wish) => target.has(String(wish.id))).map((wish) => wish.id);
+  const remaining = local.filter((wish) => !target.has(String(wish.id)));
+  await localReplaceAll(remaining);
+  const sandbox = readSandbox();
+  if (sandbox) writeSandbox(sandbox.wishes.filter((wish) => !target.has(String(wish.id))));
+  emitWishesChanged({ source: 'admin-delete-local', ids: deletedIds });
+  return {
+    deletedIds,
+    deletedCount: deletedIds.length,
+    remaining: remaining.length,
+    source: 'local',
+    meta: {},
+  };
 }
 
 /** Unduh objek sebagai berkas JSON (backup otomatis sebelum reset). */
