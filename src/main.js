@@ -17,6 +17,7 @@ import {
 } from './lib/ui.js';
 import { Fireworks } from './lib/fireworks.js';
 import { renderWishCards } from './lib/cards.js';
+import { openQuoteModal } from './lib/quoteModal.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -59,6 +60,8 @@ const el = {
   // latest
   latestStats: $('#latestStats'),
   latestGrid: $('#latestGrid'),
+  latestScroll: $('#latestScroll'),
+  latestMore: $('#latestMore'),
   footerYear: $('#footerYear'),
   // celebration
   celebration: $('#celebration'),
@@ -77,6 +80,9 @@ const state = {
   fw: null,
   celebrationOpen: false,
   celebrationCloseTimer: 0,
+  latestWishes: [],
+  latestRendered: 0,
+  latestScrollBound: false,
 };
 
 /* -------------------------------------------------------------------------- */
@@ -256,6 +262,74 @@ function initCelebration() {
 /* -------------------------------------------------------------------------- */
 
 let latestSeq = 0;
+const LATEST_BATCH_SIZE = 4;
+
+function updateLatestMore() {
+  if (!el.latestMore) return;
+  const total = state.latestWishes.length;
+  if (!total) {
+    el.latestMore.hidden = true;
+    el.latestMore.disabled = true;
+    el.latestMore.textContent = '';
+    return;
+  }
+  const done = state.latestRendered >= total;
+  el.latestMore.hidden = false;
+  el.latestMore.disabled = done;
+  el.latestMore.classList.toggle('is-done', done);
+  el.latestMore.textContent = done
+    ? `${total} harapan telah ditampilkan`
+    : `Menampilkan ${state.latestRendered} dari ${total} harapan — gulir atau klik untuk memuat lebih banyak`;
+}
+
+function appendLatestBatch() {
+  const total = state.latestWishes.length;
+  if (state.latestRendered >= total) {
+    updateLatestMore();
+    return false;
+  }
+  const next = state.latestWishes.slice(state.latestRendered, state.latestRendered + LATEST_BATCH_SIZE);
+  renderWishCards(el.latestGrid, next, {
+    baseMs: nowMs(),
+    append: true,
+    indexOffset: state.latestRendered,
+    onSelect: openQuoteModal,
+  });
+  state.latestRendered += next.length;
+  updateLatestMore();
+  return state.latestRendered < total;
+}
+
+/** Pastikan area gulir benar-benar dapat di-scroll sebelum lazy load dimulai. */
+function fillLatestScroll() {
+  if (!el.latestScroll) return;
+  let guard = 0;
+  while (
+    state.latestRendered < state.latestWishes.length
+    && el.latestScroll.scrollHeight <= el.latestScroll.clientHeight + 8
+    && guard < 6
+  ) {
+    if (!appendLatestBatch()) break;
+    guard += 1;
+  }
+}
+
+function setupLatestLazy() {
+  if (!el.latestScroll) return;
+  if (!state.latestScrollBound) {
+    state.latestScrollBound = true;
+    el.latestScroll.addEventListener('scroll', () => {
+      if (state.latestRendered >= state.latestWishes.length) return;
+      const nearBottom = el.latestScroll.scrollTop + el.latestScroll.clientHeight >= el.latestScroll.scrollHeight - 140;
+      if (nearBottom) appendLatestBatch();
+    }, { passive: true });
+    if (el.latestMore) {
+      el.latestMore.addEventListener('click', () => {
+        if (state.latestRendered < state.latestWishes.length) appendLatestBatch();
+      });
+    }
+  }
+}
 
 async function loadLatest() {
   if (!el.latestGrid) return;
@@ -266,6 +340,7 @@ async function loadLatest() {
   } catch {
     if (seq !== latestSeq) return;
     el.latestGrid.replaceChildren();
+    if (el.latestMore) { el.latestMore.hidden = true; el.latestMore.textContent = ''; }
     const empty = document.createElement('div');
     empty.className = 'latest-empty';
     empty.textContent = 'Belum dapat memuat harapan. Coba muat ulang halaman.';
@@ -274,14 +349,21 @@ async function loadLatest() {
   }
   if (seq !== latestSeq) return;
   const { wishes, source } = result;
-  const top = wishes.slice(0, 4);
-  if (top.length) {
-    renderWishCards(el.latestGrid, top, { baseMs: nowMs() });
+  state.latestWishes = wishes;
+  state.latestRendered = 0;
+  el.latestGrid.replaceChildren();
+  if (el.latestScroll) el.latestScroll.scrollTop = 0;
+
+  if (wishes.length) {
+    appendLatestBatch();
+    fillLatestScroll();
+    setupLatestLazy();
   } else {
     const empty = document.createElement('div');
     empty.className = 'latest-empty';
     empty.textContent = 'Belum ada harapan malam ini. Jadilah yang pertama menulis untuk tahun yang baru.';
     el.latestGrid.replaceChildren(empty);
+    updateLatestMore();
   }
   const summary = summarizeWishes(wishes);
   const badge = isDemo() ? 'sandbox demo' : source === 'github' ? 'tersinkron GitHub' : 'tersimpan lokal';
@@ -629,11 +711,6 @@ async function submitVoucher(event) {
   const code = settings.input.value;
   if (!code) {
     setVoucherError('Masukkan kode voucher terlebih dahulu.');
-    settings.input.focus();
-    return;
-  }
-  if (code.length < 16) {
-    setVoucherError('Kode voucher minimal 16 karakter.');
     settings.input.focus();
     return;
   }

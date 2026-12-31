@@ -7,11 +7,27 @@ const RTL_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
  * Bangun kartu harapan dengan DOM API murni (textContent), tidak pernah
  * innerHTML, sehingga input pengguna tidak dapat menjadi vektor XSS.
  */
-export function buildWishCard(wish, { baseMs = nowMs(), index = 0 } = {}) {
+export function buildWishCard(wish, { baseMs = nowMs(), index = 0, onSelect = null } = {}) {
   const article = document.createElement('article');
   article.className = 'wish-card';
   article.dataset.id = wish.id || '';
   if (index > 0) article.style.animationDelay = `${Math.min(index * 45, 270)}ms`;
+  if (typeof onSelect === 'function') {
+    article.classList.add('wish-card--interactive');
+    article.tabIndex = 0;
+    article.setAttribute('role', 'button');
+    article.setAttribute('aria-haspopup', 'dialog');
+    const aliasLabel = String(wish.alias || 'Anonim');
+    article.setAttribute('aria-label', `Buka harapan dari ${aliasLabel}: ${String(wish.quote || '').slice(0, 90)}`);
+    const activate = () => onSelect(wish, { baseMs });
+    article.addEventListener('click', activate);
+    article.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        activate();
+      }
+    });
+  }
 
   const top = document.createElement('div');
   top.className = 'wish-card__top';
@@ -53,9 +69,14 @@ export function buildWishCard(wish, { baseMs = nowMs(), index = 0 } = {}) {
 /** Isi kontainer dengan daftar kartu; mengembalikan jumlah yang dirender. */
 export function renderWishCards(container, wishes, options = {}) {
   if (!container) return 0;
+  const { append = false, indexOffset = 0, ...cardOptions } = options;
   const fragment = document.createDocumentFragment();
-  wishes.forEach((wish, i) => fragment.append(buildWishCard(wish, { ...options, index: i })));
-  container.replaceChildren(fragment);
+  wishes.forEach((wish, i) => fragment.append(buildWishCard(wish, {
+    ...cardOptions,
+    index: indexOffset + i,
+  })));
+  if (append) container.append(fragment);
+  else container.replaceChildren(fragment);
   return wishes.length;
 }
 

@@ -48,6 +48,78 @@
 .modal__dialog > *:not(.modal__art):not(.modal__close) { position: relative; z-index: 1; }
 .modal__dialog--settings { width: min(100%, 500px); }
 .modal__dialog--reset { width: min(100%, 524px); }
+.modal__dialog--quote {
+  width: min(100%, 640px);
+  padding: clamp(28px, 4.5vw, 44px);
+  background:
+    radial-gradient(90% 80% at 12% 0%, rgba(255, 196, 123, 0.14), transparent 55%),
+    radial-gradient(80% 70% at 100% 100%, rgba(120, 132, 255, 0.16), transparent 62%),
+    linear-gradient(158deg, rgba(30, 43, 82, 0.95) 0%, rgba(13, 21, 46, 0.96) 48%, rgba(7, 12, 28, 0.98) 100%);
+}
+.quote-modal__mark {
+  height: 0.5em;
+  margin-top: 16px;
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 8vw, 5.4rem);
+  line-height: 0.6;
+  color: rgba(246, 200, 125, 0.42);
+  user-select: none;
+}
+.quote-modal__quote {
+  margin: 14px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3.2vw, 2.15rem);
+  line-height: 1.45;
+  letter-spacing: 0.002em;
+  color: #fff8ec;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  animation: quoteReveal 0.6s 0.06s var(--ease-out) both;
+}
+@keyframes quoteReveal {
+  from { opacity: 0; transform: translateY(10px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.quote-modal__quote.is-rtl {
+  font-family: 'Aref Ruqaa', 'Noto Naskh Arabic', serif;
+  font-size: clamp(1.3rem, 2.8vw, 1.9rem);
+  line-height: 1.85;
+  text-align: right;
+}
+.quote-modal__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.quote-modal__avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255, 223, 170, 0.9), rgba(255, 160, 118, 0.9));
+  color: #2a1808;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.quote-modal__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.quote-modal__who strong { font-size: 13px; font-weight: 700; color: var(--ink); }
+.quote-modal__who span { font-size: 11.5px; color: var(--muted); }
+.quote-modal__time {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: var(--muted-2);
+  text-align: right;
+}
+.quote-modal__actions { margin-top: 22px; }
 
 .modal__close {
   position: absolute;
@@ -520,6 +592,14 @@
   pointer-events: none;
 }
 .wish-card:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, 0.19); }
+.wish-card--interactive { cursor: pointer; }
+.wish-card--interactive:focus-visible {
+  outline: 2px solid rgba(246, 200, 125, 0.78);
+  outline-offset: 3px;
+  border-color: rgba(246, 200, 125, 0.42);
+}
+.wish-card--interactive:hover .wish-card__quote { color: #fffdf7; }
+.wish-card--interactive:active { transform: translateY(-1px) scale(0.998); }
 .wish-card__top { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .wish-card__flag {
   flex: none;
@@ -599,6 +679,9 @@
 @media (max-width: 600px) {
   .modal { padding: 12px 10px 20px; }
   .modal__dialog { padding: 26px 20px 22px; border-radius: 24px; }
+  .modal__dialog--quote { padding: 28px 22px 24px; }
+  .quote-modal__mark { margin-top: 12px; }
+  .quote-modal__time { margin-left: 0; width: 100%; text-align: left; }
   .modal__close { top: 12px; right: 12px; width: 34px; height: 34px; }
   .modal__head { padding-right: 26px; }
   .modal__actions { align-items: stretch; }

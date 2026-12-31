@@ -1,16 +1,49 @@
-import { SOUND_SESSION_KEY } from '../config.js';
+import { SOUND_PREF_KEY } from '../config.js';
+import { getPreference, setPreference } from './store.js';
+import musicUrl from '../../music-assets/The_Winter_Threshold.mp3?url';
+
+const MUSIC_VOLUME = 0.36;
 
 /**
- * Efek suara halus disintesis dengan Web Audio API — tanpa file audio eksternal.
- * Default setiap sesi baru: MUTE. AudioContext baru dibuat setelah interaksi
- * pengguna sehingga mematuhi kebijakan autoplay browser.
+ * Mesin audio LUMEN:
+ * - Musik latar The_Winter_Threshold.mp3 diputar otomatis & looping.
+ * - Efek suara halus disintesis dengan Web Audio API (tanpa aset tambahan).
+ * - Default: UNMUTE. Preferensi mute/unmute pengguna disimpan di IndexedDB
+ *   (fallback localStorage) agar bertahan antar sesi dan antar halaman.
+ *
+ * Catatan kebijakan browser: autoplay bersuara dapat diblokir sebelum ada
+ * interaksi pengguna. Bila itu terjadi, musik otomatis dimulai pada interaksi
+ * pertama (pointerdown/keydown/touchstart).
  */
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.master = null;
-    this.enabled = false;
-    try { this.enabled = sessionStorage.getItem(SOUND_SESSION_KEY) === '1'; } catch { /* ignore */ }
+    this.enabled = true;
+    this.userTouched = false;
+    this.prefLoaded = false;
+    this.initPromise = null;
+    this.music = null;
+    this.musicBlocked = false;
+    this.unlockBound = false;
+  }
+
+  /** Muat preferensi tersimpan lalu coba putar musik. Idempoten. */
+  init() {
+    if (this.initPromise) return this.initPromise;
+    this.#ensureMusic();
+    this.#bindAutoplayUnlock();
+    this.initPromise = getPreference(SOUND_PREF_KEY, true)
+      .then((stored) => {
+        this.prefLoaded = true;
+        if (this.userTouched) return;
+        this.enabled = stored !== false;
+        if (this.enabled) this.#tryPlayMusic();
+        else this.#pauseMusic();
+        this.#emit();
+      })
+      .catch(() => { this.prefLoaded = true; });
+    return this.initPromise;
   }
 
   isEnabled() {
@@ -19,10 +52,14 @@ class SoundEngine {
 
   setEnabled(value) {
     this.enabled = Boolean(value);
-    try { sessionStorage.setItem(SOUND_SESSION_KEY, this.enabled ? '1' : '0'); } catch { /* ignore */ }
+    this.userTouched = true;
+    setPreference(SOUND_PREF_KEY, this.enabled).catch(() => {});
     if (this.enabled) {
       this.#ensure();
+      this.#tryPlayMusic();
       this.playUi();
+    } else {
+      this.#pauseMusic();
     }
     this.#emit();
   }
@@ -34,6 +71,55 @@ class SoundEngine {
 
   #emit() {
     try { window.dispatchEvent(new CustomEvent('lumen:sound', { detail: { enabled: this.enabled } })); } catch { /* ignore */ }
+  }
+
+  #ensureMusic() {
+    if (this.music) return this.music;
+    if (typeof Audio === 'undefined') return null;
+    const audio = new Audio(musicUrl);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = MUSIC_VOLUME;
+    audio.setAttribute('playsinline', '');
+    audio.addEventListener('error', () => { this.musicBlocked = true; });
+    this.music = audio;
+    return audio;
+  }
+
+  #tryPlayMusic() {
+    if (!this.enabled) return;
+    const audio = this.#ensureMusic();
+    if (!audio || !audio.paused) return;
+    try {
+      const attempt = audio.play();
+      if (attempt && typeof attempt.then === 'function') {
+        attempt
+          .then(() => { this.musicBlocked = false; })
+          .catch(() => { this.musicBlocked = true; });
+      }
+    } catch {
+      this.musicBlocked = true;
+    }
+  }
+
+  #pauseMusic() {
+    if (this.music && !this.music.paused) {
+      try { this.music.pause(); } catch { /* ignore */ }
+    }
+  }
+
+  #bindAutoplayUnlock() {
+    if (this.unlockBound || typeof window === 'undefined') return;
+    this.unlockBound = true;
+    const unlock = () => {
+      this.#ensure();
+      // Tunggu preferensi tersimpan terbaca agar pengguna yang memilih mute
+      // tidak mendengar musik sesaat sebelum preferensinya diterapkan.
+      if (this.prefLoaded && this.enabled) this.#tryPlayMusic();
+    };
+    ['pointerdown', 'keydown', 'touchstart'].forEach((event) => {
+      window.addEventListener(event, unlock, { passive: true, capture: true });
+    });
   }
 
   #ensure() {
@@ -58,7 +144,7 @@ class SoundEngine {
     if (!this.enabled) return null;
     const ctx = this.#ensure();
     if (!ctx) return null;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     return ctx;
   }
 
@@ -131,10 +217,11 @@ class SoundEngine {
     this.#tone(150 + Math.random() * 60, 0, 0.35, { gain: 0.045, type: 'sine', glideTo: 48 });
   }
 
-  /** Dipanggil dari gesture pertama jika sesi sebelumnya memilih suara aktif. */
+  /** Dipanggil dari gesture pertama untuk membuka AudioContext & musik. */
   unlock() {
     if (!this.enabled) return;
     this.#ensure();
+    this.#tryPlayMusic();
   }
 }
 
@@ -143,11 +230,12 @@ export const sound = new SoundEngine();
 /** Pasang tombol toggle suara; ikon on/off diatur lewat atribut data-sound. */
 export function mountSoundToggle(button) {
   if (!button) return;
+  sound.init();
   const sync = () => {
     const on = sound.isEnabled();
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
-    button.setAttribute('aria-label', on ? 'Matikan suara perayaan' : 'Nyalakan suara perayaan');
-    button.title = on ? 'Suara aktif — klik untuk mute' : 'Suara mati — klik untuk menyalakan';
+    button.setAttribute('aria-label', on ? 'Matikan suara' : 'Nyalakan suara');
+    button.title = on ? 'Suara & musik aktif — klik untuk mute' : 'Suara & musik mati — klik untuk menyalakan';
     button.dataset.sound = on ? 'on' : 'off';
   };
   sync();

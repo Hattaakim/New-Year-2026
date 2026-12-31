@@ -12,6 +12,7 @@ const WISHES = 'wishes';
 const META = 'meta';
 const LS_WISHES = 'lumen_real_wishes_v1';
 const LS_META = 'lumen_meta_v1';
+const LS_PREF_PREFIX = 'lumen_pref_v1_';
 
 const memory = new Map();
 let idbOk = typeof indexedDB !== 'undefined';
@@ -190,4 +191,43 @@ export async function localReset() {
 
 export function isFallbackSeeded() {
   return fallbackSeeded;
+}
+
+/**
+ * Preferensi personal pengguna (mis. status mute/unmute suara).
+ * Disimpan di IndexedDB (store META) dengan fallback localStorage.
+ */
+export async function getPreference(key, fallbackValue = null) {
+  const idbKey = `pref:${key}`;
+  if (idbOk) {
+    try {
+      const db = await openDB();
+      const tx = db.transaction(META, 'readonly');
+      const record = await requestResult(tx.objectStore(META).get(idbKey));
+      if (record && Object.prototype.hasOwnProperty.call(record, 'value')) return record.value;
+      const lsValue = lsGet(`${LS_PREF_PREFIX}${key}`, undefined);
+      return lsValue === undefined ? fallbackValue : lsValue;
+    } catch {
+      idbOk = false;
+    }
+  }
+  const lsValue = lsGet(`${LS_PREF_PREFIX}${key}`, undefined);
+  return lsValue === undefined ? fallbackValue : lsValue;
+}
+
+export async function setPreference(key, value) {
+  const idbKey = `pref:${key}`;
+  const record = { value, updatedAt: new Date().toISOString() };
+  lsSet(`${LS_PREF_PREFIX}${key}`, value);
+  if (idbOk) {
+    try {
+      const db = await openDB();
+      const tx = db.transaction(META, 'readwrite');
+      tx.objectStore(META).put(record, idbKey);
+      await txDone(tx);
+    } catch {
+      idbOk = false;
+    }
+  }
+  return value;
 }

@@ -14,6 +14,7 @@ import {
   prefersReducedMotion, isMobileViewport, formatNumberId, sessionGet, sessionSet,
 } from './lib/ui.js';
 import { renderWishCards, foldSearch } from './lib/cards.js';
+import { openQuoteModal } from './lib/quoteModal.js';
 import { Fireworks } from './lib/fireworks.js';
 
 /* -------------------------------------------------------------------------- */
@@ -352,7 +353,7 @@ function renderWishes() {
   const pageItems = list.slice(start, start + GALLERY_PAGE_SIZE);
 
   if (pageItems.length) {
-    renderWishCards(el.wishGrid, pageItems, { baseMs: nowMs() });
+    renderWishCards(el.wishGrid, pageItems, { baseMs: nowMs(), onSelect: openQuoteModal });
   } else {
     const empty = document.createElement('div');
     empty.className = 'wish-empty';
@@ -661,8 +662,8 @@ function bindResetModal() {
   el.resetNext?.addEventListener('click', () => {
     if (!el.resetVoucher) return;
     const code = el.resetVoucher.value.trim();
-    if (code.length < 16) {
-      showFieldError(el.resetVoucher, el.resetVoucherError, 'Masukkan kode voucher admin yang lengkap (minimal 16 karakter).');
+    if (!code) {
+      showFieldError(el.resetVoucher, el.resetVoucherError, 'Masukkan kode voucher admin terlebih dahulu.');
       el.resetVoucher.focus();
       return;
     }

@@ -5,12 +5,12 @@ export const APP_NAME = 'LUMEN';
  * Hanya HASH SHA-256 dari kode voucher yang boleh ada di frontend.
  * Kode mentah tidak pernah disimpan di repositori maupun browser.
  */
-export const VOUCHER_SHA256 = 'fbb58d6fd4d6598012227a0ff8eb26d7c66051fa2351d75eb99454d4490ceddd';
+export const VOUCHER_SHA256 = 'ceb45d73f270ba842235de26ea8354069d2bb79054079ae442c0e181e5de322a';
 
 export const DEMO_SLIDER_DEFAULT = 650;
 export const DEMO_SLIDER_KEY = 'lumen_demo_slider';
 export const DEMO_SESSION_KEY = 'lumen_demo_active';
-export const SOUND_SESSION_KEY = 'lumen_sound_on';
+export const SOUND_PREF_KEY = 'lumen_sound_on';
 
 /** Anti-spam sisi klien — serverless memiliki batas sendiri berbasis hash IP. */
 export const RATE_LIMIT = Object.freeze({

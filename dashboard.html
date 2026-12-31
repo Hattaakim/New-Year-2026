@@ -91,7 +91,7 @@
           <span id="localClock">00:00:00</span>
           <span class="topbar__tz" id="tzLabel">Lokal</span>
         </div>
-        <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Nyalakan suara perayaan" data-sound="off" title="Suara perayaan">
+        <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="true" aria-label="Matikan suara" data-sound="on" title="Suara aktif — klik untuk mute">
           <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" />
             <path d="m16.2 9.4 4.6 5.2M20.8 9.4l-4.6 5.2" />
@@ -338,6 +338,31 @@
         <p class="site-footer__year">© <span id="footerYear">2026</span> LUMEN</p>
       </footer>
     </main>
+
+    <!-- MODAL: DETAIL HARAPAN -->
+    <div class="modal" id="quoteModal" hidden>
+      <div class="modal__backdrop" data-close-modal="quoteModal"></div>
+      <div class="modal__dialog modal__dialog--quote glass-panel" role="dialog" aria-modal="true" aria-labelledby="quoteModalLabel" tabindex="-1">
+        <button class="modal__close" type="button" data-close-modal="quoteModal" aria-label="Tutup detail harapan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <div class="modal__art" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="eyebrow" id="quoteModalLabel">SATU HARAPAN DI SEMESTA</p>
+        <div class="quote-modal__mark" aria-hidden="true">“</div>
+        <blockquote class="quote-modal__quote" id="quoteModalQuote"></blockquote>
+        <div class="quote-modal__meta">
+          <span class="quote-modal__avatar" id="quoteModalAvatar" aria-hidden="true"></span>
+          <div class="quote-modal__who">
+            <strong id="quoteModalAlias"></strong>
+            <span><span id="quoteModalFlag" aria-hidden="true"></span> <span id="quoteModalCountry"></span></span>
+          </div>
+          <time class="quote-modal__time" id="quoteModalTime"></time>
+        </div>
+        <div class="modal__buttons quote-modal__actions">
+          <button type="button" class="btn btn--wish" data-close-modal="quoteModal">Tutup</button>
+        </div>
+      </div>
+    </div>
 
     <!-- MODAL: RESET DATABASE (KHUSUS DEMO/ADMIN) -->
     <div class="modal" id="resetModal" hidden>
