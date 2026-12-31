@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050816" />
+    <meta name="description" content="LUMEN — hitung mundur Tahun Baru, tulis harapan untuk semesta, lalu jelajahi bumi dan tata surya 3D saat malam pergantian tahun tiba." />
+    <meta property="og:title" content="LUMEN — Countdown Tahun Baru Interaktif" />
+    <meta property="og:description" content="Hitung mundur, kirim harapan, dan rayakan tahun baru di bawah aurora digital." />
+    <meta property="og:type" content="website" />
+    <title>LUMEN — Countdown Tahun Baru</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body class="page page--home">
+    <a class="skip-link" href="#hero">Lewati ke konten utama</a>
+
+    <div class="scene-bg" aria-hidden="true">
+      <div class="aurora aurora--one"></div>
+      <div class="aurora aurora--two"></div>
+      <div class="aurora aurora--three"></div>
+      <div class="aurora aurora--four"></div>
+      <div class="stars"></div>
+      <div class="stars stars--fine"></div>
+      <div class="grain"></div>
+      <div class="vignette"></div>
+    </div>
+
+    <!-- Banner Demo Mode (diisi/diaktifkan oleh JS) -->
+    <div class="demo-bar" id="demoBar" hidden>
+      <div class="demo-bar__inner">
+        <div class="demo-bar__status">
+          <span class="demo-badge"><span class="demo-badge__dot"></span> MODE DEMO</span>
+          <span class="demo-bar__stage" id="demoStage">Pra-perayaan — dasbor terbuka</span>
+        </div>
+        <div class="demo-bar__controls">
+          <label class="sr-only" for="demoSlider">Geser waktu virtual Demo Mode</label>
+          <input class="demo-slider" id="demoSlider" type="range" min="0" max="1000" step="1" value="650" />
+          <div class="demo-presets" id="demoPresets" role="group" aria-label="Preset waktu virtual">
+            <button type="button" data-slider="0">20:00</button>
+            <button type="button" data-slider="400">23:00</button>
+            <button type="button" data-slider="600">23:30</button>
+            <button type="button" data-slider="800">23:59:50</button>
+            <button type="button" data-slider="900">00:00:00</button>
+          </div>
+        </div>
+        <output class="demo-bar__clock" id="demoClock" for="demoSlider">31 Des · 23:35:00</output>
+        <button type="button" class="demo-bar__exit" id="demoExit">Keluar Demo</button>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <a class="brand" href="./index.html" aria-label="LUMEN — kembali ke halaman utama">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M24 4c1.8 10.6 9.4 18.2 20 20-10.6 1.8-18.2 9.4-20 20-1.8-10.6-9.4-18.2-20-20C14.6 22.2 22.2 14.6 24 4Z" fill="url(#brandGrad)" />
+            <circle cx="37" cy="10" r="2.2" fill="#8ef5d8" />
+            <defs>
+              <linearGradient id="brandGrad" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffe8b6" /><stop offset="1" stop-color="#f4a56f" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand__text">
+          <span class="brand__name">LUMEN</span>
+          <span class="brand__sub">NEW YEAR <span data-target-year>2027</span></span>
+        </span>
+      </a>
+
+      <div class="topbar__right">
+        <div class="topbar__clock" title="Waktu lokal perangkatmu">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="localClock">00:00:00</span>
+          <span class="topbar__tz" id="tzLabel">Lokal</span>
+        </div>
+        <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Nyalakan suara perayaan" data-sound="off" title="Suara perayaan">
+          <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" />
+            <path d="m16.2 9.4 4.6 5.2M20.8 9.4l-4.6 5.2" />
+          </svg>
+          <svg class="icon icon--sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" />
+            <path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8" />
+          </svg>
+        </button>
+        <button class="icon-btn gear-btn" id="settingsBtn" type="button" aria-label="Pengaturan dan Mode Demo" title="Pengaturan & Mode Demo">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.1" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.54 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.65a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9c.14.6.67 1.03 1.3 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="hero" aria-labelledby="pageTitle">
+        <h1 class="sr-only" id="pageTitle">Hitung mundur menuju Tahun Baru <span data-target-year>2027</span></h1>
+
+        <div class="hero__intro">
+          <div class="kicker glass-pill">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="heroKicker">MENUJU 1 JANUARI 2027</span>
+            <span class="kicker__divider" aria-hidden="true"></span>
+            <span class="kicker__phase" id="phaseBadge">Malam masih tenang</span>
+          </div>
+
+          <section class="voice" aria-label="Ucapan Tahun Baru dalam 20 bahasa">
+            <div class="voice__top">
+              <span class="eyebrow">UCAPAN DALAM <span id="voiceTotal">20</span> BAHASA</span>
+              <span class="voice__count"><span id="voiceIndex">01</span><span class="voice__slash">/</span><span id="voiceCount">20</span></span>
+            </div>
+            <div class="voice__stage" id="voiceStage" aria-live="off"></div>
+            <div class="voice__copy">
+              <p class="voice__motivation" id="voiceMotivation"></p>
+              <p class="voice__meaning" id="voiceMeaning"></p>
+            </div>
+            <div class="voice__foot">
+              <div class="voice__lang">
+                <span class="voice__flag" id="voiceFlag" aria-hidden="true"></span>
+                <span class="voice__lang-name" id="voiceLang">Bahasa Indonesia</span>
+                <span class="voice__native" id="voiceNative">Bahasa Indonesia</span>
+              </div>
+              <div class="voice__dots" id="voiceDots" role="group" aria-label="Pilih bahasa ucapan"></div>
+              <div class="voice__nav">
+                <button type="button" class="round-btn" id="voicePrev" aria-label="Ucapan sebelumnya">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+                </button>
+                <button type="button" class="round-btn" id="voiceNext" aria-label="Ucapan berikutnya">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+                </button>
+              </div>
+            </div>
+            <div class="voice__progress" aria-hidden="true"><i id="voiceProgressBar"></i></div>
+          </section>
+        </div>
+
+        <div class="hero__countdown">
+          <aside class="countdown glass-panel" aria-label="Hitung mundur Tahun Baru">
+            <div class="countdown__aurora" aria-hidden="true"></div>
+            <div class="countdown__orbit" aria-hidden="true"><i></i><b></b></div>
+            <header class="countdown__head">
+              <div class="eyebrow"><span class="live-dot" aria-hidden="true"></span> HITUNG MUNDUR</div>
+              <div class="countdown__target">
+                <div class="countdown__target-label">
+                  <span id="targetDateLine">1 Januari</span>
+                  <span class="countdown__tz" id="countdownTz">Waktu lokal</span>
+                </div>
+                <div class="countdown__year" id="targetYearDisplay">2027</div>
+              </div>
+            </header>
+
+            <div class="countdown__grid" role="timer" aria-label="Sisa waktu menuju tahun baru">
+              <div class="time-card" data-unit="days">
+                <span class="time-card__value" id="cdDays">00</span>
+                <span class="time-card__label">Hari</span>
+                <span class="time-card__en">Days</span>
+              </div>
+              <div class="time-card" data-unit="hours">
+                <span class="time-card__value" id="cdHours">00</span>
+                <span class="time-card__label">Jam</span>
+                <span class="time-card__en">Hours</span>
+              </div>
+              <div class="time-card" data-unit="minutes">
+                <span class="time-card__value" id="cdMinutes">00</span>
+                <span class="time-card__label">Menit</span>
+                <span class="time-card__en">Minutes</span>
+              </div>
+              <div class="time-card time-card--seconds" data-unit="seconds">
+                <span class="time-card__value" id="cdSeconds">00</span>
+                <span class="time-card__label">Detik</span>
+                <span class="time-card__en">Seconds</span>
+              </div>
+            </div>
+
+            <footer class="countdown__foot">
+              <div class="year-progress">
+                <div class="year-progress__row">
+                  <span>Perjalanan tahun <span id="currentYearLabel">2026</span></span>
+                  <span id="yearProgressLabel">99,6%</span>
+                </div>
+                <div class="year-progress__track" role="progressbar" aria-label="Kemajuan tahun berjalan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="99" id="yearProgressTrack">
+                  <i id="yearProgressBar"></i>
+                </div>
+              </div>
+              <p class="countdown__note" id="countdownNote">Akses dasbor terbuka pukul 23.00 waktu lokal.</p>
+            </footer>
+          </aside>
+        </div>
+
+        <div class="hero__actions">
+          <button class="btn btn--wish btn--lg" id="openWishBtn" type="button">
+            <span class="btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+            </span>
+            <span class="btn__label">Tulis Harapan</span>
+            <span class="btn__arrow" aria-hidden="true">→</span>
+          </button>
+
+          <div class="dash-gate">
+            <button class="dash-btn dash-btn--locked" id="dashboardLockedBtn" type="button" disabled aria-describedby="dashLockHint">
+              <span class="dash-btn__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none" /></svg>
+              </span>
+              <span class="dash-btn__text">
+                <strong>Dasbor terkunci</strong>
+                <small id="dashUnlockCountdown">Terbuka dalam 21:30:12</small>
+              </span>
+              <span class="sr-only" id="dashLockHint">Dasbor dapat diakses mulai pukul 23.00 waktu lokal pada 31 Desember.</span>
+            </button>
+
+            <a class="dash-btn dash-btn--active" id="dashboardActiveLink" href="./dashboard.html" hidden>
+              <span class="dash-btn__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.9 5.2 4.8 9.1 10 10-5.2.9-9.1 4.8-10 10-.9-5.2-4.8-9.1-10-10 5.2-.9 9.1-4.8 10-10Z" /></svg>
+              </span>
+              <span class="dash-btn__text">
+                <strong id="dashActiveTitle">Masuk ke Dasbor</strong>
+                <small id="dashActiveSub">Peta harapan &amp; tata surya 3D</small>
+              </span>
+              <span class="dash-btn__arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="latest" id="latest" aria-labelledby="latestTitle">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">DARI SELURUH DUNIA</p>
+            <h2 id="latestTitle">Harapan yang sedang <em>bertumbuh.</em></h2>
+          </div>
+          <div class="latest__aside">
+            <p class="latest__stats" id="latestStats">Memuat harapan...</p>
+            <button class="text-btn" id="openWishBtn2" type="button">Tulis harapanmu <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <div class="latest__grid" id="latestGrid" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__brand">
+        <span class="brand__mark brand__mark--sm" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none"><path d="M24 4c1.8 10.6 9.4 18.2 20 20-10.6 1.8-18.2 9.4-20 20-1.8-10.6-9.4-18.2-20-20C14.6 22.2 22.2 14.6 24 4Z" fill="currentColor" /></svg>
+        </span>
+        <span>LUMEN · dibuat untuk malam pergantian tahun</span>
+      </div>
+      <p class="site-footer__note">Tanpa email, tanpa GPS, tanpa IP permanen. Hanya nama samaran dan harapan.</p>
+      <p class="site-footer__year">© <span id="footerYear">2026</span> LUMEN</p>
+    </footer>
+
+    <!-- MODAL: TULIS HARAPAN -->
+    <div class="modal" id="wishModal" hidden>
+      <div class="modal__backdrop" data-close-modal="wishModal"></div>
+      <div class="modal__dialog modal__dialog--wish glass-panel" role="dialog" aria-modal="true" aria-labelledby="wishTitle" tabindex="-1">
+        <button class="modal__close" type="button" data-close-modal="wishModal" aria-label="Tutup modal tulis harapan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <div class="modal__art" aria-hidden="true"><i></i><i></i><i></i></div>
+
+        <div id="wishFormWrap">
+          <header class="modal__head">
+            <p class="eyebrow">KIRIM KE SEMESTA</p>
+            <h2 id="wishTitle">Tulis harapan untuk <em data-target-year>2027</em></h2>
+            <p>Biarkan semesta membaca satu kalimat terbaikmu malam ini.</p>
+          </header>
+
+          <form id="wishForm" novalidate autocomplete="off">
+            <div class="field">
+              <div class="field__label-row">
+                <label for="wishAlias">Nama samaran <span class="optional">(opsional)</span></label>
+                <span class="counter" id="aliasCounter">0/28</span>
+              </div>
+              <input class="input" id="wishAlias" name="alias" type="text" maxlength="28" autocomplete="nickname" placeholder="Anonim" aria-describedby="aliasHint aliasError" />
+              <p class="field__hint" id="aliasHint">Kosongkan saja, kami akan memanggilmu “Anonim”.</p>
+              <p class="field__error" id="aliasError" role="alert" hidden></p>
+            </div>
+
+            <div class="field">
+              <div class="field__label-row">
+                <label for="wishQuote">Harapan Tahun Baru</label>
+                <span class="counter" id="quoteCounter">0/240</span>
+              </div>
+              <textarea class="input input--textarea" id="wishQuote" name="quote" rows="4" maxlength="240" placeholder="Satu kalimat untuk tahun yang baru..." aria-describedby="quoteHint quoteError"></textarea>
+              <p class="field__hint" id="quoteHint">Maksimal 240 karakter. Kata kasar multibahasa otomatis tersaring.</p>
+              <p class="field__error" id="quoteError" role="alert" hidden></p>
+            </div>
+
+            <div class="field">
+              <div class="field__label-row">
+                <label for="wishCountry">Negara</label>
+                <span class="detect-chip" id="geoStatus"><span class="spinner spinner--xs"></span> Mendeteksi...</span>
+              </div>
+              <div class="select-wrap">
+                <select class="input select" id="wishCountry" name="countryCode" aria-describedby="countryHint countryError"></select>
+              </div>
+              <p class="field__hint" id="countryHint">Ditebak tanpa GPS dari jaringan atau zona waktu perangkat. Kamu selalu bisa mengubahnya.</p>
+              <p class="field__error" id="countryError" role="alert" hidden></p>
+            </div>
+
+            <p class="form-error" id="wishFormError" role="alert" hidden></p>
+
+            <div class="modal__actions">
+              <p class="privacy-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 10 4.1-1.6 7-5.6 7-10V6l-7-3Z" /><path d="m9.3 12.1 1.9 1.9 3.6-3.8" /></svg>
+                Tanpa email, GPS, atau IP permanen.
+              </p>
+              <div class="modal__buttons">
+                <button type="button" class="btn btn--ghost" data-close-modal="wishModal">Batal</button>
+                <button type="submit" class="btn btn--wish" id="wishSubmit">
+                  <span class="btn__label">Kirim Harapan</span>
+                  <span class="btn__arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+            <p class="modal__footnote">Dengan mengirim, kamu setuju harapan tampil publik di Dasbor. Jangan pernah menulis data pribadi.</p>
+          </form>
+        </div>
+
+        <div class="wish-success" id="wishSuccess" hidden>
+          <div class="success-orbit" aria-hidden="true">
+            <span class="success-orbit__ring"></span>
+            <span class="success-orbit__check">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4L19 6.8" /></svg>
+            </span>
+          </div>
+          <p class="eyebrow">HARAPAN TERKIRIM</p>
+          <h2 id="wishSuccessTitle">Semoga semesta mendengarnya.</h2>
+          <p class="wish-success__quote" id="wishSuccessQuote"></p>
+          <p class="wish-success__meta" id="wishSuccessMeta"></p>
+          <div class="wish-success__actions">
+            <button type="button" class="btn btn--wish" id="wishSuccessClose">Kembali ke Malam Ini</button>
+            <button type="button" class="btn btn--ghost" id="wishWriteAnother">Tulis Lagi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: PENGATURAN / VOUCHER DEMO -->
+    <div class="modal" id="settingsModal" hidden>
+      <div class="modal__backdrop" data-close-modal="settingsModal"></div>
+      <div class="modal__dialog modal__dialog--settings glass-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+        <button class="modal__close" type="button" data-close-modal="settingsModal" aria-label="Tutup pengaturan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <div class="settings-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none" /></svg>
+        </div>
+        <header class="modal__head">
+          <p class="eyebrow">AKSES ADMIN</p>
+          <h2 id="settingsTitle">Mode Demo &amp; <em>pengujian</em></h2>
+          <p>Masukkan Kode Voucher untuk mencoba time-travel, membuka pratinjau Dasbor, dan menjelajahi malam pergantian tahun kapan saja.</p>
+        </header>
+
+        <form id="voucherForm" novalidate autocomplete="off">
+          <div class="field">
+            <div class="field__label-row">
+              <label for="voucherInput">Kode Voucher</label>
+              <span class="detect-chip detect-chip--quiet">Min. 16 karakter</span>
+            </div>
+            <div class="voucher-wrap">
+              <input class="input" id="voucherInput" name="voucher" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••••••••••••" aria-describedby="voucherHint voucherError" />
+              <button type="button" class="voucher-toggle" id="voucherToggle" aria-label="Tampilkan kode voucher" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>
+              </button>
+            </div>
+            <p class="field__hint" id="voucherHint">Voucher tidak disimpan di browser. Hanya hash SHA-256-nya yang dicocokkan di perangkat ini.</p>
+            <p class="field__error" id="voucherError" role="alert" hidden></p>
+          </div>
+          <button type="submit" class="btn btn--wish btn--full" id="voucherSubmit">
+            <span class="btn__label">Buka Mode Demo</span>
+            <span class="btn__arrow" aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <div class="demo-active-panel" id="demoActivePanel" hidden>
+          <p><span class="live-dot" aria-hidden="true"></span> Mode Demo sedang aktif. Gunakan bilah waktu virtual di bagian atas untuk menggeser malam pergantian tahun.</p>
+          <button type="button" class="btn btn--ghost btn--full" id="demoDisableBtn">Keluar dari Mode Demo</button>
+        </div>
+
+        <ul class="settings-list">
+          <li>
+            <span class="settings-list__num">01</span>
+            <div><strong>Time-travel</strong><span>Sebelum 23.00, pra-perayaan, atau tepat 00.00 Tahun Baru.</span></div>
+          </li>
+          <li>
+            <span class="settings-list__num">02</span>
+            <div><strong>Pratinjau Dasbor</strong><span>Bumi 3D, dinding harapan, dan klimaks tata surya.</span></div>
+          </li>
+          <li>
+            <span class="settings-list__num">03</span>
+            <div><strong>Data aman</strong><span>Semua eksperimen demo memakai sandbox terpisah.</span></div>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- PERAYAAN TAHUN BARU -->
+    <div class="celebration" id="celebration" hidden>
+      <canvas class="celebration__canvas" id="celebrationCanvas" aria-hidden="true"></canvas>
+      <div class="celebration__glow" aria-hidden="true"></div>
+      <div class="celebration__inner">
+        <p class="eyebrow">TEPAT 00:00:00 · WAKTU LOKAL</p>
+        <p class="celebration__year" id="celebrationYear">2027</p>
+        <h2 class="celebration__title">Selamat Tahun Baru</h2>
+        <p class="celebration__sub" id="celebrationSub">Semoga tahun ini membawa keberanian, kehangatan, dan harapan yang tumbuh.</p>
+        <div class="celebration__actions">
+          <a class="btn btn--wish btn--lg" href="./dashboard.html" id="celebrationDashLink">
+            <span class="btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5S14.4 18.1 12 20.5c-2.4-2.4-3.6-5.3-3.6-8.5S9.6 5.9 12 3.5Z" /></svg>
+            </span>
+            <span class="btn__label">Masuk ke Dasbor</span>
+            <span class="btn__arrow" aria-hidden="true">→</span>
+          </a>
+          <button type="button" class="btn btn--glass btn--lg" id="celebrationWishBtn">Tulis Harapan</button>
+        </div>
+        <button type="button" class="celebration__skip" id="celebrationClose">Jelajahi halaman <span aria-hidden="true">↓</span></button>
+      </div>
+    </div>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

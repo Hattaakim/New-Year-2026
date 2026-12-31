@@ -1,0 +1,20 @@
+{
+  "name": "lumen-new-year",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "LUMEN — Countdown Tahun Baru Interaktif dengan dasbor kosmis, globe 3D, dan tata surya dinamis.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "test": "node --test tests/*.test.mjs",
+    "obfuscate": "node scripts/obfuscate-data.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}

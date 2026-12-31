@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050816" />
+    <meta name="description" content="Dasbor kosmis LUMEN — penghitung rotasi Bumi, peta harapan 3D, dinding harapan dunia, dan tata surya dinamis." />
+    <title>Dasbor Kosmis — LUMEN</title>
+    <script>
+      // Penjaga awal agar halaman dasbor tidak berkedip saat masih terkunci.
+      // Aturan sebenarnya dihitung ulang oleh src/lib/clock.js (waktu lokal perangkat).
+      (function () {
+        try {
+          var demo = sessionStorage.getItem('lumen_demo_active') === '1';
+          var d = new Date();
+          var jan1 = d.getMonth() === 0 && d.getDate() === 1;
+          var dec31After23 = d.getMonth() === 11 && d.getDate() === 31 && d.getHours() >= 23;
+          if (!demo && !jan1 && !dec31After23) location.replace('./index.html#locked');
+        } catch (e) { /* lanjut; modul utama akan memeriksa ulang */ }
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/dashboard.css" />
+  </head>
+  <body class="page page--dash">
+    <a class="skip-link" href="#kosmis">Lewati ke dasbor</a>
+
+    <div class="scene-bg" aria-hidden="true">
+      <div class="aurora aurora--one"></div>
+      <div class="aurora aurora--two"></div>
+      <div class="aurora aurora--three"></div>
+      <div class="aurora aurora--four"></div>
+      <div class="stars"></div>
+      <div class="stars stars--fine"></div>
+      <div class="grain"></div>
+      <div class="vignette"></div>
+    </div>
+
+    <!-- Banner Demo Mode -->
+    <div class="demo-bar" id="demoBar" hidden>
+      <div class="demo-bar__inner">
+        <div class="demo-bar__status">
+          <span class="demo-badge"><span class="demo-badge__dot"></span> MODE DEMO</span>
+          <span class="demo-bar__stage" id="demoStage">Pra-perayaan — dasbor terbuka</span>
+        </div>
+        <div class="demo-bar__controls">
+          <label class="sr-only" for="demoSlider">Geser waktu virtual Demo Mode</label>
+          <input class="demo-slider" id="demoSlider" type="range" min="0" max="1000" step="1" value="650" />
+          <div class="demo-presets" id="demoPresets" role="group" aria-label="Preset waktu virtual">
+            <button type="button" data-slider="0">20:00</button>
+            <button type="button" data-slider="400">23:00</button>
+            <button type="button" data-slider="600">23:30</button>
+            <button type="button" data-slider="800">23:59:50</button>
+            <button type="button" data-slider="900">00:00:00</button>
+          </div>
+        </div>
+        <output class="demo-bar__clock" id="demoClock" for="demoSlider">31 Des · 23:35:00</output>
+        <button type="button" class="demo-bar__exit" id="demoExit">Keluar Demo</button>
+      </div>
+    </div>
+
+    <header class="topbar topbar--dash">
+      <a class="brand" href="./index.html" aria-label="LUMEN — kembali ke halaman utama">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M24 4c1.8 10.6 9.4 18.2 20 20-10.6 1.8-18.2 9.4-20 20-1.8-10.6-9.4-18.2-20-20C14.6 22.2 22.2 14.6 24 4Z" fill="url(#brandGrad)" />
+            <circle cx="37" cy="10" r="2.2" fill="#8ef5d8" />
+            <defs>
+              <linearGradient id="brandGrad" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffe8b6" /><stop offset="1" stop-color="#f4a56f" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand__text">
+          <span class="brand__name">LUMEN</span>
+          <span class="brand__sub">DASBOR KOSMIS</span>
+        </span>
+      </a>
+
+      <nav class="dash-nav glass-pill" aria-label="Navigasi dasbor">
+        <a href="#kosmis" class="is-active">Kosmis</a>
+        <a href="#bumi">Bumi</a>
+        <a href="#harapan">Harapan</a>
+        <a href="#tata-surya">Tata Surya</a>
+      </nav>
+
+      <div class="topbar__right">
+        <div class="topbar__clock" title="Waktu lokal perangkatmu">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="localClock">00:00:00</span>
+          <span class="topbar__tz" id="tzLabel">Lokal</span>
+        </div>
+        <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-pressed="false" aria-label="Nyalakan suara perayaan" data-sound="off" title="Suara perayaan">
+          <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" />
+            <path d="m16.2 9.4 4.6 5.2M20.8 9.4l-4.6 5.2" />
+          </svg>
+          <svg class="icon icon--sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" />
+            <path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8" />
+          </svg>
+        </button>
+        <a class="back-link glass-pill" href="./index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+          <span>Countdown</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="dash" id="dashMain">
+      <section class="dash-intro" aria-labelledby="dashTitle">
+        <div class="dash-intro__copy">
+          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> DASBOR KOSMIS · <span id="dashDate">31 Desember 2026</span></p>
+          <h1 id="dashTitle">Semesta kecil,<br /><em>harapan</em> tanpa batas.</h1>
+          <p class="dash-intro__lead">Setiap harapan adalah titik cahaya di malam yang sama. Lihat bagaimana ia menyebar di Bumi, lalu lihat seberapa jauh kita sudah melangkah bersama waktu.</p>
+        </div>
+
+        <aside class="dash-overview glass-panel" aria-label="Ringkasan dasbor">
+          <div class="overview__head">
+            <span class="eyebrow">RINGKASAN MALAM INI</span>
+            <span class="source-pill" id="sourcePill"><i></i><span id="sourcePillText">Tersimpan lokal</span></span>
+            <button type="button" class="admin-trigger" id="openResetBtn" title="Akses admin — reset database harapan">Reset data</button>
+          </div>
+          <div class="overview__stats">
+            <div class="overview-stat">
+              <strong id="statWishes">—</strong>
+              <span>harapan terkumpul</span>
+            </div>
+            <div class="overview-stat">
+              <strong id="statCountries">—</strong>
+              <span>negara terwakili</span>
+            </div>
+          </div>
+          <div class="overview__phase">
+            <span class="overview__phase-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="phaseTitle">Pra-perayaan</strong>
+              <span id="phaseDetail">Menunggu tahun baru tiba...</span>
+            </div>
+            <span class="overview__phase-time" id="phaseTimer">--:--:--</span>
+          </div>
+        </aside>
+      </section>
+
+      <!-- PENGHITUNG KOSMIS -->
+      <section class="cosmic" id="kosmis" aria-labelledby="cosmicTitle">
+        <header class="section-head section-head--compact">
+          <div>
+            <p class="eyebrow">PENGHITUNG KOSMIS &amp; SEJARAH</p>
+            <h2 id="cosmicTitle">Skala yang membuat kita <em>takjub.</em></h2>
+          </div>
+          <p class="section-note">Angka bergerak real-time. Setiap asumsi kami tulis terbuka — tidak ada angka yang jatuh dari langit.</p>
+        </header>
+
+        <div class="cosmic-grid">
+          <article class="cosmic-card glass-panel cosmic-card--earth">
+            <header class="cosmic-card__head">
+              <span class="cosmic-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5S14.4 18.1 12 20.5c-2.4-2.4-3.6-5.3-3.6-8.5S9.6 5.9 12 3.5Z" /></svg>
+              </span>
+              <span class="mini-badge mini-badge--live"><span class="live-dot"></span> REAL-TIME</span>
+            </header>
+            <p class="cosmic-card__label">Perkiraan Rotasi Bumi</p>
+            <p class="cosmic-card__value cosmic-card__value--long" id="cosmicRotations">1.658.200.950.000</p>
+            <p class="cosmic-card__unit">rotasi sejak Bumi terbentuk</p>
+            <div class="cosmic-card__basis">
+              <span>Hari ini</span>
+              <strong id="cosmicTodayFraction">+0,00000 rotasi</strong>
+            </div>
+            <p class="cosmic-card__note">4,54 miliar tahun × 365,2425 hari/tahun, ditambah fraksi hari ini.</p>
+          </article>
+
+          <article class="cosmic-card glass-panel cosmic-card--human">
+            <header class="cosmic-card__head">
+              <span class="cosmic-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.9 5.2 4.8 9.1 10 10-5.2.9-9.1 4.8-10 10-.9-5.2-4.8-9.1-10-10 5.2-.9 9.1-4.8 10-10Z" /></svg>
+              </span>
+              <span class="mini-badge">BASIS TERBUKA</span>
+            </header>
+            <p class="cosmic-card__label">Tahun Baru yang Dilewati Manusia</p>
+            <p class="cosmic-card__value" id="humanYears">300.000</p>
+            <p class="cosmic-card__unit" id="humanUnit">pergantian tahun sejak Homo sapiens</p>
+            <div class="segmented" role="group" aria-label="Pilih basis perhitungan tahun baru manusia">
+              <button type="button" class="segmented__btn is-active" data-basis="sapiens" aria-pressed="true">Homo sapiens · ±300.000 th</button>
+              <button type="button" class="segmented__btn" data-basis="calendar" aria-pressed="false">Kalender tercatat · ±5.000 th</button>
+            </div>
+            <p class="cosmic-card__note" id="humanBasisNote">Basis: Bumi mengelilingi Matahari ±300.000 kali sejak Homo sapiens muncul (±300.000 tahun lalu). Ini adalah tahun astronomis, bukan perayaan kalender.</p>
+          </article>
+
+          <article class="cosmic-card glass-panel cosmic-card--generation">
+            <header class="cosmic-card__head">
+              <span class="cosmic-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8" r="3" /><path d="M3 20c0-3.2 2.4-5.5 5.5-5.5S14 16.8 14 20" /><circle cx="17" cy="9.5" r="2.3" /><path d="M15.5 14.9c2.9-.5 5.5 1.4 5.5 5.1" /></svg>
+              </span>
+              <span class="mini-badge mini-badge--disclaimer">ESTIMASI ILMIAH</span>
+            </header>
+            <p class="cosmic-card__label">Perkiraan Generasi Tercatat</p>
+            <p class="cosmic-card__value"><span id="generationsValue">±182</span> <small>generasi</small></p>
+            <p class="cosmic-card__unit" id="generationsUnit">sejak catatan sejarah dimulai (±5.000 tahun)</p>
+            <div class="range-bar" aria-hidden="true">
+              <span>30 th</span>
+              <div class="range-bar__track"><i></i><b></b></div>
+              <span>25 th</span>
+            </div>
+            <p class="cosmic-card__note">Basis: ±5.000 tahun ÷ 25–30 tahun per generasi. Titik tengah 27,5 tahun → ±182 generasi; rentang wajar 167–200 generasi.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- BUMI & HARAPAN -->
+      <section class="dash-grid" aria-label="Peta harapan dan dinding harapan">
+        <article class="panel globe-panel" id="bumi" aria-labelledby="globeTitle">
+          <header class="panel__head">
+            <div>
+              <p class="eyebrow">BUMI · 3D INTERAKTIF</p>
+              <h2 id="globeTitle">Peta Harapan</h2>
+            </div>
+            <span class="panel__legend"><i aria-hidden="true"></i><span id="globeLegend">0 harapan · 0 negara</span></span>
+          </header>
+          <div class="globe-stage" id="globeStage">
+            <canvas id="globeCanvas" aria-label="Globe Bumi 3D dengan titik bercahaya yang menunjukkan jumlah harapan per negara."></canvas>
+            <div class="globe-loading" id="globeLoading"><span class="spinner"></span><span>Menyiapkan Bumi...</span></div>
+            <div class="globe-fallback" id="globeFallback" hidden>
+              <strong>Globe 3D tidak tersedia di perangkat ini.</strong>
+              <span>Tenang, semua data negara tetap bisa dijelajahi lewat tombol di bawah.</span>
+            </div>
+            <div class="globe-tooltip" id="globeTooltip" hidden></div>
+            <div class="globe-hint"><span class="mouse-icon" aria-hidden="true"></span> Seret untuk memutar · klik titik untuk memfilter</div>
+          </div>
+          <footer class="globe-foot">
+            <div class="globe-chips" id="globeChips" aria-label="Negara dengan harapan terbanyak"></div>
+            <button type="button" class="chip-reset is-active" id="globeReset" aria-pressed="true">Semua Negara</button>
+          </footer>
+        </article>
+
+        <article class="panel wishes-panel" id="harapan" aria-labelledby="wishesTitle">
+          <header class="panel__head">
+            <div>
+              <p class="eyebrow">DINDING HARAPAN</p>
+              <h2 id="wishesTitle">Suara dari <em>seluruh dunia</em></h2>
+            </div>
+            <span class="result-count" id="wishResultCount">0 harapan</span>
+          </header>
+
+          <div class="wish-toolbar">
+            <label class="search-box" for="wishSearch">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.2 4.2" /></svg>
+              <input id="wishSearch" type="search" placeholder="Cari kata kunci harapan..." autocomplete="off" maxlength="60" />
+            </label>
+            <label class="sort-box" for="wishSort">
+              <span class="sr-only">Urutkan harapan</span>
+              <select id="wishSort">
+                <option value="newest">Terbaru</option>
+                <option value="oldest">Terlama</option>
+              </select>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+            </label>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-row__label">Filter</span>
+            <span class="filter-chip" id="activeFilterChip">Semua Negara</span>
+            <button type="button" class="reset-filter" id="wishResetFilter" disabled>Reset ke Semua Negara</button>
+          </div>
+
+          <div class="wish-grid" id="wishGrid" aria-live="polite"></div>
+
+          <footer class="wish-pager" id="wishPager">
+            <button type="button" class="pager-btn" id="wishPrev" aria-label="Halaman sebelumnya">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+            </button>
+            <span class="pager-info" id="wishPageInfo">Halaman 1 dari 1</span>
+            <button type="button" class="pager-btn" id="wishNext" aria-label="Halaman berikutnya">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+            </button>
+          </footer>
+        </article>
+      </section>
+
+      <!-- TATA SURYA -->
+      <section class="panel solar-panel" id="tata-surya" aria-labelledby="solarTitle">
+        <header class="panel__head panel__head--solar">
+          <div>
+            <p class="eyebrow">TATA SURYA · 3D INTERAKTIF</p>
+            <h2 id="solarTitle">Orkestra <em>langit malam</em></h2>
+            <p class="panel__desc">Empat planet dalam mengitari Matahari. Perbesar atau pilih <strong>Tata Surya Lengkap</strong> untuk membuka Jupiter, Saturnus, Uranus, dan Neptunus.</p>
+          </div>
+          <div class="solar-modes" role="group" aria-label="Rentang tampilan tata surya">
+            <button type="button" class="mode-btn is-active" id="solarInnerBtn" data-mode="inner" aria-pressed="true">4 Planet Dalam</button>
+            <button type="button" class="mode-btn" id="solarFullBtn" data-mode="full" aria-pressed="false">Tata Surya Lengkap</button>
+          </div>
+        </header>
+
+        <div class="solar-stage" id="solarStage">
+          <canvas id="solarCanvas" aria-label="Tata surya 3D interaktif. Gunakan tombol mode atau gulir untuk melihat planet luar."></canvas>
+          <div class="solar-loading" id="solarLoading"><span class="spinner"></span><span>Menyiapkan tata surya...</span></div>
+          <div class="solar-fallback" id="solarFallback" hidden>
+            <strong>Tata surya 3D tidak tersedia di perangkat ini.</strong>
+            <span>Tetap nikmati perayaan dan data kosmis lainnya.</span>
+          </div>
+          <div class="solar-labels" id="solarLabels" aria-hidden="true"></div>
+          <div class="solar-tip" id="solarTip" hidden></div>
+
+          <aside class="solar-info glass-panel" id="solarInfo" aria-live="polite">
+            <p class="eyebrow" id="solarInfoType">BINTANG INDUK</p>
+            <h3 id="solarInfoName">Matahari</h3>
+            <p id="solarInfoDesc">Bintang di jantung tata surya kita. Hampir seluruh massa tata surya — sekitar 99,8% — terkumpul di sini.</p>
+            <dl class="solar-facts">
+              <div><dt>Jarak dari Bumi</dt><dd id="solarInfoDistance">±149,6 juta km</dd></div>
+              <div><dt>Periode orbit</dt><dd id="solarInfoPeriod">—</dd></div>
+              <div><dt>Satelit alami</dt><dd id="solarInfoMoons">—</dd></div>
+            </dl>
+          </aside>
+
+          <div class="solar-hint"><span class="mouse-icon" aria-hidden="true"></span> Gulir untuk zoom · seret untuk memutar · klik planet untuk info</div>
+          <button type="button" class="solar-exit-climax" id="solarExitClimax" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+            Kembali jelajah
+          </button>
+          <div class="solar-celebrate" id="solarCelebrate" hidden><span class="live-dot" aria-hidden="true"></span> Tahun Baru telah tiba — Bumi sedang merayakan!</div>
+        </div>
+
+        <footer class="solar-foot">
+          <div class="solar-legend" id="solarLegend"></div>
+          <p class="solar-note">Ukuran dan jarak planet diskalakan agar nyaman dijelajahi; periode orbit disederhanakan. Klimaks Tahun Baru aktif otomatis saat jam menunjukkan 00:00:00 tanggal 1 Januari.</p>
+        </footer>
+      </section>
+
+      <footer class="site-footer site-footer--dash">
+        <div class="site-footer__brand">
+          <span class="brand__mark brand__mark--sm" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none"><path d="M24 4c1.8 10.6 9.4 18.2 20 20-10.6 1.8-18.2 9.4-20 20-1.8-10.6-9.4-18.2-20-20C14.6 22.2 22.2 14.6 24 4Z" fill="currentColor" /></svg>
+          </span>
+          <span>LUMEN · dasbor kosmis</span>
+        </div>
+        <p class="site-footer__note">Obfuskasi data di repositori bukan enkripsi tingkat tinggi. Jangan pernah mengirim data pribadi sensitif.</p>
+        <p class="site-footer__year">© <span id="footerYear">2026</span> LUMEN</p>
+      </footer>
+    </main>
+
+    <!-- MODAL: RESET DATABASE (KHUSUS DEMO/ADMIN) -->
+    <div class="modal" id="resetModal" hidden>
+      <div class="modal__backdrop" data-close-modal="resetModal"></div>
+      <div class="modal__dialog modal__dialog--reset glass-panel" role="dialog" aria-modal="true" aria-labelledby="resetTitle" tabindex="-1">
+        <button class="modal__close" type="button" data-close-modal="resetModal" aria-label="Tutup modal reset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+
+        <div id="resetStep1">
+          <div class="danger-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 19H3L12 3.5Z" /><path d="M12 9.5v4.2" /><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none" /></svg>
+          </div>
+          <p class="eyebrow">AKSES ADMIN · TINDAKAN DESTRUKTIF</p>
+          <h2 id="resetTitle">Reset database harapan?</h2>
+          <p class="modal__text">Sebanyak <strong id="resetCount">0</strong> harapan di <strong>database asli</strong> akan dihapus. Backup JSON otomatis dibuat lebih dulu dan diunduh ke perangkatmu. Data sandbox demo ikut dikosongkan untuk sesi ini.</p>
+          <div class="reset-warning">Tindakan ini tidak dapat dibatalkan dari aplikasi. Simpan berkas backup JSON Anda baik-baik.</div>
+          <div class="field">
+            <label for="resetVoucher">Konfirmasi Kode Voucher Admin</label>
+            <input class="input" id="resetVoucher" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Masukkan kembali kode voucher" />
+            <p class="field__error" id="resetVoucherError" role="alert" hidden></p>
+          </div>
+          <div class="modal__buttons">
+            <button type="button" class="btn btn--ghost" data-close-modal="resetModal">Batal</button>
+            <button type="button" class="btn btn--danger" id="resetNext">Lanjutkan ke konfirmasi kedua →</button>
+          </div>
+        </div>
+
+        <div id="resetStep2" hidden>
+          <div class="danger-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 19H3L12 3.5Z" /><path d="M12 9.5v4.2" /><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none" /></svg>
+          </div>
+          <p class="eyebrow">KONFIRMASI KEDUA DARI DUA</p>
+          <h2>Benar-benar hapus?</h2>
+          <p class="modal__text">Kami akan mengunduh backup JSON ke perangkatmu, lalu mengosongkan database. Ketik <strong>RESET</strong> untuk mengaktifkan tombol hapus.</p>
+          <div class="field">
+            <label for="resetConfirmInput">Ketik RESET</label>
+            <input class="input" id="resetConfirmInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RESET" />
+            <p class="field__error" id="resetFinalError" role="alert" hidden></p>
+          </div>
+          <div class="modal__buttons">
+            <button type="button" class="btn btn--ghost" id="resetBack">← Kembali</button>
+            <button type="button" class="btn btn--danger" id="resetFinal" disabled>
+              <span class="btn__label">Hapus &amp; Unduh Backup</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="resetDone" hidden>
+          <div class="success-orbit success-orbit--sm" aria-hidden="true">
+            <span class="success-orbit__ring"></span>
+            <span class="success-orbit__check">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4L19 6.8" /></svg>
+            </span>
+          </div>
+          <p class="eyebrow">SELESAI</p>
+          <h2>Database berhasil direset.</h2>
+          <p class="modal__text" id="resetDoneText">Backup JSON telah diunduh. Database asli kini kosong.</p>
+          <div class="modal__buttons">
+            <button type="button" class="btn btn--ghost" id="resetDownloadAgain">Unduh Backup Lagi</button>
+            <button type="button" class="btn btn--wish" data-close-modal="resetModal">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+    <canvas class="dash-celebration-canvas" id="dashCelebrationCanvas" aria-hidden="true" hidden></canvas>
+
+    <script type="module" src="/src/dashboard.js"></script>
+  </body>
+</html>
